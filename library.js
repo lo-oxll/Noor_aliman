@@ -538,7 +538,7 @@
 
     function aboutView() {
     clear();
-    lib.appendChild(topbar('#/', 'الرئيسية', 'المصادر والإعدادات'));
+    lib.appendChild(topbar('#/', 'الرئيسية', 'الإعدادات'));
 
     lib.appendChild(el('h3', 'grp', 'العمل دون إنترنت'));
     lib.appendChild(el('p', 'note', 'يمكن حفظ كل النصوص على جهازك (نحو ٥ ميغابايت مضغوطة) لقراءتها دون اتصال. يعمل هذا بعد فتح الموقع عبر رابط https.'));
@@ -566,27 +566,6 @@
     hsel.value = String(window.__hshift || 0);
     hsel.addEventListener('change', function () { try { localStorage.setItem('hs', hsel.value); } catch (e) {} location.reload(); });
     lib.appendChild(hsel);
-
-    lib.appendChild(el('h3', 'grp', 'المصادر'));
-    var ul = el('ul', 'src-list');
-    [
-      'القرآن الكريم: مشروع Tanzil (tanzil.net) — Uthmani Minimal v1.1، والنص غير معدَّل. تحققتُ من ٦٢٣٦ آية وعدد آيات كل سورة بمقارنته بمصدر ثانٍ مستقل.',
-      'الأدعية والصحيفة السجادية والزيارات الخمس الأولى: ThaqalaynData.',
-      'أدعية وزيارات إضافية: «المزار الكبير» لابن المشهدي و«مصباح المتهجد» للشيخ الطوسي، من مجموعة OpenITI.',
-      'مفاتيح الجنان والباقيات الصالحات: قاعدة بيانات WWGTX/mafatih على GitHub.',
-      'نهج البلاغة: مستودع WWGTX/NahjulBalaghah على GitHub.',
-      'غرر الحكم: OpenITI، طبعة مصطفى درايتي (مكتبة مساحة).',
-      'توقع الأهلة وأوقات القمر في العقرب: حساب فلكي بمعادلات Meeus ومعيار Odeh، في هذا الموقع.',
-      'القمر في العقرب: المضمون منقول بالمعنى عن الروايات الواردة في كتب الحديث كوسائل الشيعة، فراجع المصدر الأصلي ومرجعك.'
-    ].forEach(function (t) { ul.appendChild(el('li', null, t)); });
-    lib.appendChild(ul);
-    lib.appendChild(el('h3', 'grp', 'تنبيهات'));
-    var ul2 = el('ul', 'src-list');
-    [
-      'النصوص المأخوذة آلياً لم تُراجَع لغوياً مراجعة بشرية؛ إن وجدت خطأً فاعتمد النسخة المطبوعة الموثوقة.',
-      'توقع الأهلة تقدير فلكي فقط؛ الثابت شرعاً ما ثبت بالرؤية وأعلنته المرجعية.'
-    ].forEach(function (t) { ul2.appendChild(el('li', null, t)); });
-    lib.appendChild(ul2);
   }
 
   /* ---------- توقع الأهلة ---------- */
@@ -888,7 +867,7 @@
         fullScan(q, function (d, n) { prog.textContent = 'جارٍ البحث… ' + d + ' / ' + n; }).then(function (out) {
           prog.textContent = ''; btn.disabled = false; btn.textContent = 'أعد البحث في النصوص';
           full.appendChild(el('h3', 'grp', 'في النصوص (' + out.length + (out.length >= 80 ? '+' : '') + ')'));
-          if (out.failed) { var wn = el('p', 'msg', 'تنبيه: تعذّرت قراءة ' + out.failed + ' ملفاً (غير محفوظة على جهازك ولا يوجد اتصال، أو غير موجودة في الموقع)، فالنتائج قد تكون ناقصة. نزّل كل المحتوى من «المصادر والإعدادات».'); wn.setAttribute('role', 'alert'); full.appendChild(wn); }
+          if (out.failed) { var wn = el('p', 'msg', 'تنبيه: تعذّرت قراءة ' + out.failed + ' ملفاً (غير محفوظة على جهازك ولا يوجد اتصال، أو غير موجودة في الموقع)، فالنتائج قد تكون ناقصة. نزّل كل المحتوى من «الإعدادات».'); wn.setAttribute('role', 'alert'); full.appendChild(wn); }
           if (!out.length) full.appendChild(el('p', 'msg', 'لا نتائج في النصوص.'));
           out.forEach(function (o) { var a = link(o.href, 'row'); a.appendChild(el('span', 'rt', o.title)); a.appendChild(el('small', 'rs', o.kind)); a.appendChild(el('span', 'snip', snippet(o.p, q))); full.appendChild(a); });
         }).catch(function () { prog.textContent = 'تعذّر البحث.'; btn.disabled = false; });
