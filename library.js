@@ -9,7 +9,7 @@
     return String(s).replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ک/g, 'ك').replace(/ی/g, 'ي').replace(/\s+/g, ' ').trim();
   }
   function load(url) {
-    if (!cache[url]) cache[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    if (!cache[url]) cache[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch(function (e) { delete cache[url]; throw e; });
     return cache[url];
   }
   function el(tag, cls, txt) {
@@ -20,10 +20,20 @@
   }
   function link(href, cls, txt) { var a = el('a', cls, txt); a.href = href; return a; }
   function clear() { lib.textContent = ''; }
-  function fail() {
+  function isOffline(e) { return !navigator.onLine || !!(e && (e.message === '503' || e.name === 'TypeError')); }
+  function fail(e) {
     clear();
     lib.appendChild(topbar('#/', 'الرئيسية', ''));
-    lib.appendChild(el('p', 'msg', 'تعذّر تحميل المحتوى. تحقق من الاتصال ثم أعد المحاولة.'));
+    var off = isOffline(e);
+    var m = el('p', 'msg', off
+      ? 'هذا المحتوى غير محفوظ على جهازك ولا يوجد اتصال بالإنترنت الآن. اتصل بالإنترنت وافتحه مرة واحدة، أو نزّل كل المحتوى من الصفحة التالية لقراءته دون اتصال.'
+      : 'تعذّر تحميل المحتوى. تحقق من الاتصال ثم أعد المحاولة.');
+    m.setAttribute('role', 'alert');
+    lib.appendChild(m);
+    if (off) lib.appendChild(link('#/about', 'more', 'تنزيل المحتوى للعمل دون إنترنت'));
+  }
+  function reviewNote() {
+    return el('p', 'note review', 'تنبيه: هذا النص مأخوذ آلياً من مصادر رقمية ولم يُراجَع لغوياً مراجعة بشرية كاملة؛ قد توجد أخطاء إملائية أو تقطيع في بعض المواضع. قابله بنسخة مطبوعة موثوقة عند الحاجة.');
   }
   var backBtn = document.getElementById('backBtn');
   function topbar(backHref, backText, title) {
@@ -122,7 +132,7 @@
   try { var sv = parseFloat(localStorage.getItem('fs')); if (sv >= 1 && sv <= 2.6) fs = sv; } catch (e) {}
   function applyFs() { lib.style.setProperty('--fs', fs + 'rem'); }
   function fontTools(noTsk) {
-    var w = el('div', 'fonttools');
+    var w = el('div', 'fonttools'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'أدوات القراءة');
     [['أ−', -0.15, 'تصغير الخط'], ['أ+', 0.15, 'تكبير الخط']].forEach(function (x) {
       var b = el('button', null, x[0]); b.type = 'button'; b.setAttribute('aria-label', x[2]);
       b.addEventListener('click', function () {
@@ -219,6 +229,7 @@
       var body = el('article', 'reader');
       r[1].forEach(function (l) { body.appendChild(el('p', null, T(l))); });
       lib.appendChild(body);
+      lib.appendChild(reviewNote());
       afterRender(meta.t);
     }).catch(fail);
   }
@@ -392,6 +403,7 @@
         it[2].forEach(function (p) { body.appendChild(el('p', it[0] === 'رواية' ? 'rw' : null, T(p))); });
       });
       lib.appendChild(body);
+      lib.appendChild(reviewNote());
       var nav = el('div', 'pager');
       if (i > 0) nav.appendChild(link('#/mafatih/' + sid + '/' + heads[i - 1].id, 'pg', '‹ السابق'));
       if (i < heads.length - 1) nav.appendChild(link('#/mafatih/' + sid + '/' + heads[i + 1].id, 'pg', 'التالي ›'));
@@ -400,61 +412,169 @@
     }).catch(fail);
   }
 
-  /* ---------- المصادر والتراخيص + العمل دون إنترنت ---------- */
-  var failedUrls = [];
-  function cacheAll(btn, prog) {
-    btn.disabled = true;
-    function tryFetch(u, n) {
-      return fetch(u).then(function (x) { if (!x.ok) throw new Error(String(x.status)); }).catch(function (e) {
-        if (n > 0 && !/^40[34]$/.test(e.message)) return new Promise(function (r) { setTimeout(r, 700); }).then(function () { return tryFetch(u, n - 1); });
-        throw e;
-      });
-    }
-    function run(urls) {
-      var done = 0, i = 0, bad = [];
-      function next() {
-        if (i >= urls.length) {
-          failedUrls = bad.map(function (b) { return b[0]; });
-          if (bad.length) {
-            prog.textContent = 'اكتمل مع ' + bad.length + ' ملفاً تعذّر تنزيله (اضغط الزر مرة أخرى لإعادة المحاولة): ' + bad.slice(0, 8).map(function (b) { return b[0] + ' [' + b[1] + ']'; }).join('، ') + (bad.length > 8 ? '…' : '');
-          } else { prog.textContent = 'تم التنزيل. المحتوى متاح الآن دون إنترنت.'; sset('off', 1); offLabel(); }
-          btn.disabled = false; return;
-        }
-        var u = urls[i++];
-        tryFetch(u, 2).catch(function (e) { bad.push([u, e.message]); }).then(function () { done++; prog.textContent = done + ' / ' + urls.length; next(); });
-      }
-      next();
-    }
-    if (failedUrls.length) { run(failedUrls.slice()); return; }
-    Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json')]).then(function (r) {
-      var urls = [];
+  /* ---------- العمل دون إنترنت ---------- */
+  /* المحتوى يُحفظ في كاش مستقل عن الواجهة (CONTENT_V في sw.js) فلا يُمسح عند تحديث الموقع */
+  var CONTENT_CACHE = 'nooralimaan-content-v1';
+  var hasCache = typeof caches !== 'undefined';
+  function contentCache() { return hasCache ? caches.open(CONTENT_CACHE) : Promise.reject(new Error('nocache')); }
+  function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* كل ملفات النصوص المطلوبة للعمل دون إنترنت (الفهارس أولاً) */
+  function allUrls() {
+    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json')]).then(function (r) {
+      var urls = ['duas/index.json', 'ghurar/index.json', 'mafatih/index.json', 'quran/index.json'];
       for (var qn = 1; qn <= 114; qn++) urls.push('quran/' + qn + '.json');
-      urls.push('quran/index.json', 'search.json');
       r[0].forEach(function (x) { urls.push(duaUrl(x)); });
       r[1].forEach(function (x) { urls.push('ghurar/' + x.id + '.json'); });
       r[2].forEach(function (x) { urls.push('mafatih/' + x.id + '.json'); });
       ['khutab', 'kutub', 'hikam'].forEach(function (k) { urls.push('nahj/' + k + '.json'); });
-      urls.push('duas/index.json', 'ghurar/index.json', 'mafatih/index.json');
-      run(urls);
-    }).catch(function () { prog.textContent = 'تعذّر التنزيل.'; btn.disabled = false; });
+      return urls;
+    });
   }
-  function aboutView() {
+
+  /* الحالة الفعلية: نعدّ ما هو موجود في الكاش الآن (لا نثق بعلامة محفوظة) */
+  function offStatus() {
+    var gone = sget('gone', []);          /* ملفات ردّ الخادم عليها 404 في آخر تنزيل: ناقصة في الموقع نفسه لا في جهازك */
+    return allUrls().then(function (urls) {
+      return contentCache().then(function (c) {
+        return Promise.all(urls.map(function (u) { return c.match(u, { ignoreVary: true }).then(function (h) { return !!h; }); }));
+      }).then(function (flags) {
+        var have = 0, unav = 0, missing = [];
+        urls.forEach(function (u, i) {
+          if (flags[i]) have++;
+          else if (gone.indexOf(u) > -1) unav++;
+          else missing.push(u);
+        });
+        return { have: have, total: urls.length - unav, unav: unav, missing: missing };
+      });
+    });
+  }
+
+  var offBtn = document.getElementById('offBtn'), offProg = document.getElementById('offProg');
+  function offLabel(st) {
+    var sp = offBtn.querySelector('span');
+    if (st && st.total && !st.missing.length) { sp.textContent = 'متاح دون إنترنت ✓'; offBtn.classList.add('done'); }
+    else { sp.textContent = st && st.have ? 'أكمل التنزيل للعمل دون إنترنت' : 'تنزيل للعمل دون إنترنت'; offBtn.classList.remove('done'); }
+  }
+  function refreshOff() {
+    if (!hasCache) return;
+    caches.has(CONTENT_CACHE).then(function (ex) {
+      if (!ex) return;
+      return offStatus().then(function (st) {
+        offLabel(st);
+        if (st.missing.length && st.have) offProg.textContent = 'المحفوظ على جهازك ' + st.have + ' من ' + st.total + ' ملفاً.';
+      });
+    }).catch(function () {});
+  }
+
+  function fetchToCache(c, u, n) {
+    return c.match(u, { ignoreVary: true }).then(function (have) {
+      if (have) return;                                   /* محفوظ سابقاً: يُستأنف التنزيل دون إعادة ما اكتمل */
+      return fetch(u).then(function (x) {
+        if (!x.ok) throw new Error(String(x.status));
+        return c.put(u, x);
+      });
+    }).catch(function (e) {
+      if (n > 0 && !/^40[34]$/.test(e.message)) return delay(700).then(function () { return fetchToCache(c, u, n - 1); });
+      throw e;
+    });
+  }
+
+  function cacheAll(btn, prog) {
+    if (!hasCache) { prog.textContent = 'متصفحك لا يدعم الحفظ للعمل دون إنترنت.'; return; }
+    if (!navigator.onLine) { prog.textContent = 'لا يوجد اتصال بالإنترنت الآن؛ اتصل ثم أعد المحاولة.'; return; }
+    btn.disabled = true;
+    prog.textContent = 'جارٍ التحضير…';
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    var bad = [], gone = [];
+    allUrls().then(function (urls) {
+      return contentCache().then(function (c) {
+        var i = 0, done = 0;
+        function worker() {
+          if (i >= urls.length) return Promise.resolve();
+          var u = urls[i++];
+          return fetchToCache(c, u, 2).catch(function (e) { if (/^40[34]$/.test(e.message)) gone.push(u); else bad.push([u, e.message]); })
+            .then(function () { done++; prog.textContent = done + ' / ' + urls.length; return worker(); });
+        }
+        var ws = []; for (var w = 0; w < 4; w++) ws.push(worker());
+        return Promise.all(ws);
+      });
+    }).then(function () {
+      sset('gone', gone);
+      return offStatus();
+    }).then(function (st) {
+      offLabel(st);
+      if (st.missing.length) {
+        prog.textContent = 'اكتمل جزئياً: ' + st.have + ' من ' + st.total + ' ملفاً. تعذّر ' + st.missing.length + ' (اضغط الزر مرة أخرى لإعادة المحاولة): '
+          + st.missing.slice(0, 5).join('، ') + (st.missing.length > 5 ? '…' : '');
+      } else {
+        prog.textContent = 'تم التنزيل والتحقق: ' + st.have + ' ملفاً متاحة الآن دون إنترنت.'
+          + (st.unav ? ' (' + st.unav + ' ملفاً مذكوراً في الفهرس غير موجود على الموقع نفسه، وليست مشكلة اتصال.)' : '');
+      }
+      var s2 = document.getElementById('stor');
+      if (s2) storageText().then(function (t) { s2.textContent = t; });
+    }).catch(function () {
+      prog.textContent = 'تعذّر التنزيل. تحقق من الاتصال ثم أعد المحاولة.';
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function storageText() {
+    if (!(navigator.storage && navigator.storage.estimate)) return Promise.resolve('');
+    return Promise.all([navigator.storage.estimate(), navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(null)]).then(function (r) {
+      var t = 'المساحة التي يستخدمها الموقع على جهازك: ' + ((r[0].usage || 0) / 1048576).toFixed(1) + ' ميغابايت.';
+      if (r[1] === true) t += ' التخزين محميّ من الحذف التلقائي.';
+      else if (r[1] === false) t += ' قد يحذفه المتصفح تلقائياً إن امتلأت مساحة الجهاز.';
+      return t;
+    }).catch(function () { return ''; });
+  }
+  function iosNeedsInstall() {
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    return ios && !standalone;
+  }
+
+  offBtn.addEventListener('click', function () { cacheAll(offBtn, offProg); });
+  setTimeout(refreshOff, 1200);
+
+    function aboutView() {
     clear();
-    lib.appendChild(topbar('#/', 'الرئيسية', 'المصادر والتراخيص'));
+    lib.appendChild(topbar('#/', 'الرئيسية', 'المصادر والإعدادات'));
+
     lib.appendChild(el('h3', 'grp', 'العمل دون إنترنت'));
-    lib.appendChild(el('p', 'note', 'يمكن تنزيل كل النصوص (نحو ٥ ميغابايت مضغوطة) لقراءتها دون اتصال. يعمل هذا بعد فتح الموقع عبر رابط https.'));
+    lib.appendChild(el('p', 'note', 'يمكن حفظ كل النصوص على جهازك (نحو ٥ ميغابايت مضغوطة) لقراءتها دون اتصال. يعمل هذا بعد فتح الموقع عبر رابط https.'));
+    if (iosNeedsInstall()) lib.appendChild(el('p', 'note', 'على iPhone/iPad: أضف الموقع إلى الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية)، وإلا قد يحذف Safari المحتوى المحفوظ بعد نحو أسبوع دون استخدام.'));
     var b = el('button', 'more', 'تنزيل كل المحتوى'); b.type = 'button';
-    var pr = el('p', 'prog', '');
+    var pr = el('p', 'prog', ''); pr.setAttribute('role', 'status');
+    var stor = el('p', 'note', ''); stor.id = 'stor';
     b.addEventListener('click', function () { cacheAll(b, pr); });
-    lib.appendChild(b); lib.appendChild(pr);
+    lib.appendChild(b); lib.appendChild(pr); lib.appendChild(stor);
+    storageText().then(function (t) { stor.textContent = t; });
+    if (hasCache) caches.has(CONTENT_CACHE).then(function (ex) {
+      if (!ex) return;
+      return offStatus().then(function (st) {
+        offLabel(st);
+        pr.textContent = st.missing.length ? 'المحفوظ على جهازك ' + st.have + ' من ' + st.total + ' ملفاً.' : 'كل المحتوى محفوظ على جهازك (' + st.have + ' ملفاً).';
+      });
+    }).catch(function () {});
+
+    lib.appendChild(el('h3', 'grp', 'ضبط التاريخ الهجري'));
+    lib.appendChild(el('p', 'note', 'التاريخ الهجري محسوب فلكياً ما لم يُثبَّت رسمياً. إن خالف إعلان المرجعية التي تتبعها فاضبطه هنا؛ يُحفظ الضبط على جهازك فقط.'));
+    var hsel = el('select', 'yearsel'); hsel.setAttribute('aria-label', 'ضبط التاريخ الهجري');
+    [['0', 'حسب الحساب (الافتراضي)'], ['-1', 'أخّر التاريخ يوماً (−١)'], ['1', 'قدّم التاريخ يوماً (+١)']].forEach(function (o) {
+      var op = el('option', null, o[1]); op.value = o[0]; hsel.appendChild(op);
+    });
+    hsel.value = String(window.__hshift || 0);
+    hsel.addEventListener('change', function () { try { localStorage.setItem('hs', hsel.value); } catch (e) {} location.reload(); });
+    lib.appendChild(hsel);
+
     lib.appendChild(el('h3', 'grp', 'المصادر'));
     var ul = el('ul', 'src-list');
     [
-      'القرآن الكريم: مشروع Tanzil (tanzil.net) — Uthmani Minimal v1.1 — ترخيص CC BY 3.0، والنص غير معدَّل. تحققتُ من ٦٢٣٦ آية وعدد آيات كل سورة بمقارنته بمصدر ثانٍ مستقل.',
-      'الأدعية والصحيفة السجادية والزيارات الخمس الأولى: ThaqalaynData (ترخيص CC0).',
+      'القرآن الكريم: مشروع Tanzil (tanzil.net) — Uthmani Minimal v1.1، والنص غير معدَّل. تحققتُ من ٦٢٣٦ آية وعدد آيات كل سورة بمقارنته بمصدر ثانٍ مستقل.',
+      'الأدعية والصحيفة السجادية والزيارات الخمس الأولى: ThaqalaynData.',
       'أدعية وزيارات إضافية: «المزار الكبير» لابن المشهدي و«مصباح المتهجد» للشيخ الطوسي، من مجموعة OpenITI.',
-      'مفاتيح الجنان والباقيات الصالحات: قاعدة بيانات WWGTX/mafatih على GitHub (دون ترخيص معلن).',
-      'نهج البلاغة: مستودع WWGTX/NahjulBalaghah على GitHub (دون ترخيص معلن).',
+      'مفاتيح الجنان والباقيات الصالحات: قاعدة بيانات WWGTX/mafatih على GitHub.',
+      'نهج البلاغة: مستودع WWGTX/NahjulBalaghah على GitHub.',
       'غرر الحكم: OpenITI، طبعة مصطفى درايتي (مكتبة مساحة).',
       'توقع الأهلة وأوقات القمر في العقرب: حساب فلكي بمعادلات Meeus ومعيار Odeh، في هذا الموقع.',
       'القمر في العقرب: المضمون منقول بالمعنى عن الروايات الواردة في كتب الحديث كوسائل الشيعة، فراجع المصدر الأصلي ومرجعك.'
@@ -463,9 +583,8 @@
     lib.appendChild(el('h3', 'grp', 'تنبيهات'));
     var ul2 = el('ul', 'src-list');
     [
-      'النصوص المأخوذة آلياً لم تُراجَع لغوياً بشرياً؛ إن وجدت خطأً فاعتمد النسخة المطبوعة الموثوقة.',
-      'توقع الأهلة تقدير فلكي فقط؛ الثابت شرعاً ما ثبت بالرؤية وأعلنته المرجعية.',
-      'حقوق النصوص لأصحابها؛ المواقع التي لم تحدد ترخيصاً لا يعني ذلك إباحة الاستخدام التجاري.'
+      'النصوص المأخوذة آلياً لم تُراجَع لغوياً مراجعة بشرية؛ إن وجدت خطأً فاعتمد النسخة المطبوعة الموثوقة.',
+      'توقع الأهلة تقدير فلكي فقط؛ الثابت شرعاً ما ثبت بالرؤية وأعلنته المرجعية.'
     ].forEach(function (t) { ul2.appendChild(el('li', null, t)); });
     lib.appendChild(ul2);
   }
@@ -563,23 +682,16 @@
     }).catch(fail);
   }
 
-  /* ---------- أعمال اليوم ---------- */
-  var DAYNAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  var MONTH_HEAD = { 1: 21, 2: 22, 3: 23, 4: 24, 5: 24, 6: 24, 7: 12, 8: 13, 9: 14, 10: 18, 11: 19, 12: 20 };
-  function renderToday() {
-    var box = document.getElementById('today'), t = window.__today;
+  /* ---------- اختصار «القمر في العقرب الآن» (يظهر فقط عند كون القمر في العقرب) ---------- */
+  function renderScorpio() {
+    var box = document.getElementById('scorpioNow');
     box.textContent = '';
-    if (!t) { box.hidden = true; return; }
-    var wd = new Date(t.ts).getUTCDay(), mh = t.h.month;
-    box.hidden = false;
-    box.appendChild(el('h2', null, (t.afterMaghrib ? 'أعمال هذه الليلة' : 'أعمال اليوم')));
-    function it(href, title, sub) { var a = link(href, 'item'); var s = el('span', 't', title); s.appendChild(el('small', null, sub)); a.appendChild(s); box.appendChild(a); }
-    it('#/mafatih/2/6', 'دعاء يوم ' + DAYNAMES[wd], 'من دعوات أيام الأسبوع (مفاتيح الجنان)');
-    if (wd === 5) it('#/mafatih/2/7', 'أعمال ليلة الجمعة ونهارها', 'مفاتيح الجنان');
-    it('#/mafatih/3/' + MONTH_HEAD[mh], 'أعمال شهر ' + window.__months[mh - 1], 'مفاتيح الجنان');
-    if (mh === 9) it('#/mafatih/3/16', 'أعمال ليالي وأيام شهر رمضان', 'مفاتيح الجنان');
     var sc = Hilal.scorpio(Date.now(), Date.now() + 1)[0];
-    if (sc) it('#/scorpio', 'القمر في العقرب الآن', 'يخرج منها: ' + dtText(sc.end));
+    if (!sc) { box.hidden = true; return; }
+    box.hidden = false;
+    var a = link('#/scorpio', 'item'), t = el('span', 't', 'القمر في العقرب الآن');
+    t.appendChild(el('small', null, 'يخرج منها: ' + dtText(sc.end)));
+    a.appendChild(t); box.appendChild(a);
   }
 
   /* ---------- مواقيت الصلاة والقبلة ---------- */
@@ -716,7 +828,7 @@
     return (oa > 0 ? '… ' : '') + T(p.slice(oa, ob)) + (ob < p.length ? ' …' : '');
   }
   function fullScan(q, onProgress) {
-    var out = [], MAX = 80;
+    var out = [], MAX = 80, failed = 0;
     function add(kind, href, title, p) { if (out.length < MAX) out.push({ kind: kind, href: href, title: title, p: p }); }
     function has(p) { return norm(p).indexOf(q) > -1; }
     return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json')]).then(function (r) {
@@ -748,10 +860,10 @@
         else p = load('mafatih/' + j[1].id + '.json').then(function (d) {
           d.forEach(function (h) { var c = 0; h.x.forEach(function (it) { it[2].forEach(function (pp) { if (c < 2 && has(pp)) { c++; add('مفاتيح الجنان', '#/mafatih/' + j[1].id + '/' + h.id, h.t, pp); } }); }); });
         });
-        return p.catch(function () {}).then(function () { done++; onProgress(done, jobs.length); return runOne(); });
+        return p.catch(function () { failed++; }).then(function () { done++; onProgress(done, jobs.length); return runOne(); });
       }
       var workers = []; for (var w = 0; w < 6; w++) workers.push(runOne());
-      return Promise.all(workers).then(function () { return out; });
+      return Promise.all(workers).then(function () { out.failed = failed; return out; });
     });
   }
   function searchView(raw) {
@@ -769,13 +881,14 @@
       hit.forEach(function (r) { var a = link(r[1], 'row'); a.appendChild(el('span', 'rt', r[2])); a.appendChild(el('small', 'rs', r[0] + (r[3] ? ' — ' + r[3] : ''))); res.appendChild(a); });
       if (!hit.length) res.appendChild(el('p', 'msg', 'لا نتائج في العناوين.'));
       var btn = el('button', 'more', 'ابحث في النصوص كاملة (يحمّل النصوص مرة واحدة، نحو ٤ ميغابايت)'); btn.type = 'button';
-      var prog = el('p', 'prog', ''), full = el('div');
+      var prog = el('p', 'prog', ''), full = el('div'); prog.setAttribute('role', 'status');
       res.appendChild(btn); res.appendChild(prog); res.appendChild(full);
       btn.addEventListener('click', function () {
         btn.disabled = true; full.textContent = '';
         fullScan(q, function (d, n) { prog.textContent = 'جارٍ البحث… ' + d + ' / ' + n; }).then(function (out) {
           prog.textContent = ''; btn.disabled = false; btn.textContent = 'أعد البحث في النصوص';
           full.appendChild(el('h3', 'grp', 'في النصوص (' + out.length + (out.length >= 80 ? '+' : '') + ')'));
+          if (out.failed) { var wn = el('p', 'msg', 'تنبيه: تعذّرت قراءة ' + out.failed + ' ملفاً (غير محفوظة على جهازك ولا يوجد اتصال، أو غير موجودة في الموقع)، فالنتائج قد تكون ناقصة. نزّل كل المحتوى من «المصادر والإعدادات».'); wn.setAttribute('role', 'alert'); full.appendChild(wn); }
           if (!out.length) full.appendChild(el('p', 'msg', 'لا نتائج في النصوص.'));
           out.forEach(function (o) { var a = link(o.href, 'row'); a.appendChild(el('span', 'rt', o.title)); a.appendChild(el('small', 'rs', o.kind)); a.appendChild(el('span', 'snip', snippet(o.p, q))); full.appendChild(a); });
         }).catch(function () { prog.textContent = 'تعذّر البحث.'; btn.disabled = false; });
@@ -863,8 +976,9 @@
     stopAuto();
     var h = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     applyFs();
-    if (!h.length) { readerHash = null; backBtn.hidden = true; hs.hidden = false; chrome(true); renderHome(); renderToday(); lib.hidden = true; home.hidden = false; document.title = 'نور الإيمان'; window.scrollTo(0, 0); return; }
+    if (!h.length) { readerHash = null; backBtn.hidden = true; hs.hidden = false; chrome(true); renderHome(); renderScorpio(); lib.hidden = true; home.hidden = false; document.title = 'نور الإيمان'; window.scrollTo(0, 0); return; }
     home.hidden = true; lib.hidden = false; hs.hidden = true; backBtn.hidden = false; chrome(false); backBtn.href = '#/';
+    lib.setAttribute('tabindex', '-1'); try { lib.focus({ preventScroll: true }); } catch (e) {}
     var s = h[0];
     if (s === 'duas' || s === 'ziyarat') h[1] ? duaRead(s, h[1]) : duaIndex(s);
     else if (s === 'nahj') { if (!h[1]) nahjHome(); else if (!NAHJ[h[1]]) nahjHome(); else h[2] ? nahjRead(h[1], h[2]) : nahjList(h[1]); }

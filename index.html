@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>نور الإيمان</title>
 <meta name="description" content="نور الإيمان: الأدعية والزيارات الشيعية، نهج البلاغة، غرر الحكم ودرر الكلم، التقويم الهجري وتوقع الأهلة">
-<!-- بعد النشر: غيّر الرابطين التاليين إلى رابط موقعك الفعلي -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_IQ">
 <meta property="og:title" content="نور الإيمان">
@@ -24,6 +23,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" id="skipLink" href="#/">تخطَّ إلى المحتوى</a>
+<div class="updbar" id="updBar" role="status" hidden><span>يتوفر إصدار جديد من الموقع.</span><button type="button" id="updBtn">تحديث الآن</button></div>
 <svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
 <symbol id="i-mosque" viewBox="0 0 576 512"><path d="M174.8 224h226.4c43.5 0 78.8-35.3 78.8-78.8 0-25.5-12.3-49.4-33.1-64.2L297.3-25.4c-5.6-3.9-13-3.9-18.5 0L129.1 81A78.74 78.74 0 0 0 96 145.2c0 43.5 35.3 78.8 78.8 78.8M512 512c35.3 0 64-28.7 64-64V224c0-17.7-14.3-32-32-32s-32 14.3-32 32v48H64v-48c0-17.7-14.3-32-32-32S0 206.3 0 224v224c0 35.3 28.7 64 64 64zM240 384c0-26.5 21.5-48 48-48s48 21.5 48 48v80h-96z"/></symbol>
 <symbol id="i-moon" viewBox="0 0 512 512"><path d="M256 0C114.6 0 0 114.6 0 256s114.6 256 256 256c68.8 0 131.3-27.2 177.3-71.4 7.3-7 9.4-17.9 5.3-27.1s-13.7-14.9-23.8-14.1c-4.9.4-9.8.6-14.8.6-101.6 0-184-82.4-184-184 0-72.1 41.5-134.6 102.1-164.8 9.1-4.5 14.3-14.3 13.1-24.4s-8.6-18.3-18.5-20.5C294.4 2.2 275.4 0 256 0"/></symbol>
@@ -45,6 +46,7 @@
       <span class="hijri-day" id="hDay"></span>
       <strong class="hijri-date" id="hDate"></strong>
       <span class="hijri-greg" id="gDate"></span>
+      <a class="hijri-fix" href="#/about">تصحيح التاريخ</a>
     </div>
     <div class="tools">
       <a class="theme-btn back-btn" id="backBtn" href="#/" aria-label="رجوع" hidden><svg class="i"><use href="#i-chev"/></svg></a>
@@ -65,7 +67,7 @@
 
   <input id="homeSearch" class="search" type="search" placeholder="ابحث في كل الموقع (دعاء، زيارة، حكمة…)" aria-label="بحث شامل" autocomplete="off">
 
-  <section class="occasion" id="occasion">
+  <section class="occasion" id="occasion" aria-label="المناسبة">
     <div class="occ-icon"><svg class="i"><use href="#i-crescent"/></svg></div>
     <div class="occ-body">
       <span class="occ-label" id="occLabel"></span>
@@ -75,9 +77,9 @@
   </section>
 
   <div id="home">
-    <section id="today" hidden></section>
     <section id="resume" hidden></section>
     <section id="favs" hidden></section>
+    <section id="scorpioNow" hidden></section>
     <section>
       <h2>المكتبة</h2>
       <a class="item" href="#/quran"><span class="ic c1"><svg class="i"><use href="#i-book"/></svg></span><span class="t">القرآن الكريم<small>١١٤ سورة</small></span><svg class="i go"><use href="#i-chev"/></svg></a>
@@ -98,7 +100,7 @@
 
   <div id="lib" hidden></div>
 
-  <footer>نور الإيمان · <a href="#/about">المصادر والتراخيص</a></footer>
+  <footer>نور الإيمان · <a href="#/about">المصادر والإعدادات</a></footer>
 
   <div class="actions">
     <button type="button" id="offBtn"><svg class="i"><use href="#i-download"/></svg><span>تنزيل للعمل دون إنترنت</span></button>

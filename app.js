@@ -48,8 +48,12 @@
     approxFmt.formatToParts(new Date(ts - APPROX_SHIFT_DAYS * DAY)).forEach(function (x) { o[x.type] = parseInt(x.value, 10); });
     return o;
   }
-  function hijri(ts) { return fromTable(ts) || approx(ts); }
+  /* ضبط يدوي للتاريخ (−1 أو 0 أو +1 يوم) يختاره المستخدم إن خالف إعلان المرجعية الحساب الفلكي؛ يُحفظ على جهازه فقط */
+  var shift = 0;
+  try { var hsv = parseInt(localStorage.getItem('hs'), 10); if (hsv === -1 || hsv === 1) shift = hsv; } catch (e) {}
+  function hijri(ts) { var t = ts + shift * DAY; return fromTable(t) || approx(t); }
   window.__hijri = hijri;
+  window.__hshift = shift;
 
   function sunsetLocalMinutes(ts) {
     var d = new Date(ts), start = Date.UTC(d.getUTCFullYear(), 0, 0);
@@ -87,7 +91,7 @@
   var gr = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(civilTs));
 
   document.getElementById('hDay').textContent = (afterMaghrib ? 'ليلة ' : '') + wd;
-  document.getElementById('hDate').textContent = h.day + ' ' + MONTHS[h.month - 1] + ' ' + h.year + ' هـ' + (h.official === false ? ' (تقدير فلكي)' : '');
+  document.getElementById('hDate').textContent = h.day + ' ' + MONTHS[h.month - 1] + ' ' + h.year + ' هـ' + (shift ? ' (معدّل يدوياً)' : h.official === false ? ' (تقدير فلكي)' : '');
   document.getElementById('gDate').textContent = gr + ' م';
 
   var box = document.getElementById('occasion'), label = document.getElementById('occLabel'),
@@ -115,8 +119,36 @@
   window.__DAY = DAY;
 
   /* ================= العمل دون إنترنت ================= */
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if ('serviceWorker' in navigator && secure) {
+    var hadController = !!navigator.serviceWorker.controller, reloading = false;
+    /* بعد قبول التحديث نُعيد التحميل مرة واحدة ليعمل الموقع بالنسخة الجديدة كلها */
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || reloading) return;
+      reloading = true; location.reload();
+    });
+    var updBar = document.getElementById('updBar'), updBtn = document.getElementById('updBtn');
+    function offerUpdate(w) {
+      updBar.hidden = false;
+      updBtn.onclick = function () { updBtn.disabled = true; w.postMessage('SKIP_WAITING'); };
+    }
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(nw);
+          });
+        });
+        /* التطبيق المثبّت قد يبقى مفتوحاً أياماً: نفحص التحديث كلما عاد للواجهة (مرة كل ساعة على الأكثر) */
+        var lastCheck = Date.now();
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && Date.now() - lastCheck > 3600000) { lastCheck = Date.now(); reg.update().catch(function () {}); }
+        });
+      }).catch(function () {});
+    });
   }
 
   /* ================= نسخ / مشاركة / QR ================= */
@@ -157,4 +189,10 @@
   function closeQR() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
   document.getElementById('qrClose').addEventListener('click', closeQR);
   dlg.addEventListener('click', function (e) { if (e.target === dlg) closeQR(); });
+  /* ================= رابط تخطي إلى المحتوى (لقارئات الشاشة ولوحة المفاتيح) ================= */
+  document.getElementById('skipLink').addEventListener('click', function (e) {
+    e.preventDefault();
+    var libEl = document.getElementById('lib'), target = libEl.hidden ? document.getElementById('home') : libEl;
+    target.setAttribute('tabindex', '-1'); target.focus();
+  });
 })();
