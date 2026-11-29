@@ -1,4 +1,3 @@
-# احذف هذه الملفات من المستودع بعد نسخ الحزمة فوق الجذر
 adab/ghusl.json
 adab/haircut.json
 adab/nails.json
