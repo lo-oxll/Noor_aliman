@@ -4,7 +4,7 @@
    1) الواجهة (SHELL_V): تُخزَّن كلها مسبقاً عند التثبيت وتُخدَم من الذاكرة دون تحديث جزئي،
       فلا تختلط نسخ الملفات. رقم النسخة يتغيّر تلقائياً بتشغيل  python3 tools/bump_sw.py  قبل كل نشر.
    2) المحتوى (CONTENT_V): ملفات JSON للنصوص. لا يُمسح عند تحديث الواجهة، ويُحدَّث في الخلفية. */
-var SHELL_V = 'nooralimaan-shell-ed53fccf';
+var SHELL_V = 'nooralimaan-shell-7c1a70f2';
 var CONTENT_V = 'nooralimaan-content-v1';
 var SHELL = ['./', 'index.html', 'style.css', 'theme.js', 'app.js', 'library.js', 'hilal.js', 'occasions.js', 'qrcode.js', 'logo.svg', 'fonts/UthmanTaha-Naskh.woff2', 'fonts/UthmanTaha-Naskh-Bold.woff2', 'manifest.webmanifest', 'search.json'];
 var OPTIONAL = ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
@@ -43,7 +43,7 @@ function migrate() {
             return Promise.all(reqs.filter(function (q) { return CONTENT_RE.test(new URL(q.url).pathname); }).map(function (q) {
               return dst.match(q, MATCH).then(function (have) {
                 if (have) return;
-                return src.match(q).then(function (res) { if (res) return dst.put(q, res); });
+                return src.match(q).then(function (res) { if (res && res.ok) return dst.put(q, res); });
               });
             }));
           });
@@ -71,6 +71,7 @@ self.addEventListener('message', function (e) {
 function content(e, r) {
   return caches.open(CONTENT_V).then(function (c) {
     return c.match(r, MATCH).then(function (hit) {
+      if (hit && !hit.ok) { e.waitUntil(c.delete(r).catch(function () {})); hit = null; }   /* ردّ فاشل مخزَّن بالخطأ: يُتجاهل ويُحذف */
       if (hit) {
         var d = hit.headers.get('date');
         if (d && Date.now() - Date.parse(d) < FRESH_MS) return hit;

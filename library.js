@@ -9,7 +9,10 @@
     return String(s).replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ک/g, 'ك').replace(/ی/g, 'ي').replace(/\s+/g, ' ').trim();
   }
   function load(url) {
-    if (!cache[url]) cache[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch(function (e) { delete cache[url]; throw e; });
+    if (!cache[url]) cache[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      /* محاولة ثانية تتجاوز أي نسخة قديمة في المتصفح قبل أن نعلن الفشل */
+      .catch(function (e) { if (e && e.message === '503') throw e; return fetch(url, { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }); })
+      .catch(function (e) { delete cache[url]; throw e; });
     return cache[url];
   }
   function el(tag, cls, txt) {
