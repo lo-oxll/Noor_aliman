@@ -172,6 +172,7 @@
       var n = 0;
       items.forEach(function (it) { var ok = !q || norm(it.title + ' ' + (it.sub || '')).indexOf(q) > -1; it.node.hidden = !ok; if (ok) n++; });
       empty.hidden = n > 0;
+      return n;
     };
   }
 
@@ -191,24 +192,61 @@
   /* ---------- الأدعية والزيارات ---------- */
   var DFOLDER = { d: 'duas', s: 'sahifa', z: 'ziyarat' };
   function duaUrl(m) { return (DFOLDER[m.c] || 'duas') + '/' + m.id + '.json'; }
+  /* الزيارات مرتبة حسب مكان المرقد (العنوان، [معرّفات الزيارات]) */
+  var ZIYARA_PLACES = [
+    ['المدينة المنورة — الرسول الأعظم (ص)', ['z-nabi', 'z-nabi-2']],
+    ['المدينة المنورة — السيدة الزهراء (ع)', ['z-zahra-1', 'z-zahra-2']],
+    ['المدينة المنورة — البقيع وأُحُد', ['z-baqi-1', 'z-baqi-2', 'z-fatima-asad', 'z-hamza']],
+    ['النجف الأشرف — الإمام علي (ع)', ['z-amin-allah', 'z-ali-1', 'z-ali-2', 'z-ali-3', 'z-ali-4', 'z-ali-5', 'z-ali-6', 'z-ghadir-1', 'z-ghadir-2']],
+    ['الكوفة', ['z-muslim', 'z-hani']],
+    ['كربلاء المقدسة — الإمام الحسين (ع) وأهل بيته وأصحابه', ['ziyarat-ashura', 'ziyarat-arbaeen', 'ziyarat-warith', 'z-hussain-qadr', 'z-hussain-eid', 'z-hussain-safwan', 'z-hussain-jabir', 'z-hussain-arafa', 'z-hussain-short', 'z-sajjad', 'z-abbas', 'z-shuhada-ashura', 'z-shuhada']],
+    ['الكاظمية المقدسة — الإمامان الكاظم والجواد (ع)', ['z-kazim', 'z-jawad', 'z-kazimayn-1', 'z-kazimayn-2']],
+    ['سامراء — الإمامان الهادي والعسكري (ع)', ['z-askariyyayn-1', 'z-askariyyayn-2', 'z-askariyyayn-3']],
+    ['مشهد المقدسة — الإمام الرضا (ع)', ['z-rida-1', 'z-rida-2', 'z-rida-3']],
+    ['الشام — السيدة زينب (ع)', []],
+    ['المدائن — سلمان الفارسي (رض)', ['z-salman-1', 'z-salman-2']],
+    ['الإمام المهدي (عج) وأمه', ['ziyrat-aale-yasin', 'z-mahdi-1', 'z-mahdi-2', 'z-ummqaim']],
+    ['زيارات جامعة للأئمة (ع) والمشاهد', ['ziyarat-jamia-kabira', 'z-aimma', 'z-mashahid', 'z-mashahid-2']]
+  ];
   function duaIndex(kind) {
     load('duas/index.json').then(function (idx) {
       clear();
       var isZ = kind === 'ziyarat';
       lib.appendChild(topbar('#/', 'الرئيسية', isZ ? 'الزيارات' : 'الأدعية'));
       var box = el('div');
-      var groups = isZ ? [['الزيارات', 'z']] : [['الأدعية المشهورة', 'd'], ['الصحيفة السجادية', 's']];
       var filters = [];
-      var sb = searchBox('ابحث…', function (q) { filters.forEach(function (f) { f(q); }); });
-      lib.appendChild(sb); lib.appendChild(box);
-      groups.forEach(function (g) {
-        var items = idx.filter(function (x) { return x.c === g[1]; }).map(function (x) {
-          return { href: '#/' + kind + '/' + x.id, title: x.t };
-        });
-        if (!items.length) return;
-        var sec = el('div'); sec.appendChild(el('h3', 'grp', g[0])); box.appendChild(sec);
-        filters.push(listView(items, sec));
+      var none = el('p', 'msg', 'لا نتائج.'); none.hidden = true;
+      var sb = searchBox('ابحث…', function (q) {
+        var total = 0;
+        filters.forEach(function (f) { total += f(q); });
+        none.hidden = total > 0;
       });
+      lib.appendChild(sb); lib.appendChild(box); lib.appendChild(none);
+      function addGroup(title, items) {
+        if (!items.length) return;
+        var sec = el('div'); sec.appendChild(el('h3', 'grp', title)); box.appendChild(sec);
+        var f = listView(items, sec);
+        filters.push(function (q) {
+          var n = f(q);
+          sec.hidden = n === 0;                       /* نخفي المجموعة كلها (العنوان أيضاً) إن لم يتطابق فيها شيء */
+          sec.querySelector('.msg').hidden = true;    /* رسالة «لا نتائج» تظهر مرة واحدة في الأسفل */
+          return n;
+        });
+      }
+      function toItem(x) { return { href: '#/' + kind + '/' + x.id, title: x.t }; }
+      if (isZ) {
+        /* تقسيم الزيارات حسب المكان؛ ما لم يُدرج هنا يظهر في «زيارات أخرى» فلا يضيع شيء */
+        var byId = {}, used = {};
+        idx.forEach(function (x) { if (x.c === 'z') byId[x.id] = x; });
+        ZIYARA_PLACES.forEach(function (g) {
+          addGroup(g[0], g[1].filter(function (id) { return byId[id]; }).map(function (id) { used[id] = 1; return toItem(byId[id]); }));
+        });
+        addGroup('زيارات أخرى', idx.filter(function (x) { return x.c === 'z' && !used[x.id]; }).map(toItem));
+      } else {
+        [['الأدعية المشهورة', 'd'], ['الصحيفة السجادية', 's']].forEach(function (g) {
+          addGroup(g[0], idx.filter(function (x) { return x.c === g[1]; }).map(toItem));
+        });
+      }
       if (isZ) lib.appendChild(el('p', 'note', 'زيارات النبي والزهراء والأئمة (ع) وغيرهم؛ نصوص بعضها مأخوذة من المزار الكبير ومصباح المتهجد وتبدأ أحياناً بإسناد الرواية.'));
     }).catch(fail);
   }
