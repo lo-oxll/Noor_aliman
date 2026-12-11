@@ -1,6 +1,4 @@
 adab/ghusl.json
-adab/haircut.json
-adab/nails.json
 duas/sahifa-sajjadiya-abasing-himself-before-god.json
 duas/sahifa-sajjadiya-blessings-upon-gods-messenger.json
 duas/sahifa-sajjadiya-farewell-to-the-month-of-ramadan.json

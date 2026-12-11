@@ -6,7 +6,7 @@
   var MONTH_STARTS = [
     ['2026-11-12', 1448, 6]   // غرة جمادى الآخرة 1448
   ];
-  var CHANGE_AT_MAGHRIB = true;
+  var CHANGE_AT_MAGHRIB = false;   // false: يتغيّر التاريخ الهجري عند منتصف الليل (12:00 ص بتوقيت بغداد)؛ true: بعد أذان المغرب
   var MAGHRIB_DELAY_MIN = 17;
   var LAT = 33.3152, LON = 44.3661, TZ = 3;       // بغداد
   var APPROX_SHIFT_DAYS = 1;

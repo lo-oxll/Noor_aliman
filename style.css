@@ -225,3 +225,10 @@ body.reading .libbar,body.reading .rtitle,body.reading .back{color:#d9b866}
 .fonttools button,.more,.pg{min-height:44px}
 .note.review{font-size:.82rem;border-top:1px solid var(--line);padding-top:10px;margin-top:18px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* الحلاقة وقص الأظافر */
+.vgood{color:var(--accent)}.vbad{color:#a33}.vmixed{color:var(--gold-text)}
+[data-theme="dark"] .vbad{color:#e08a8a}
+.hcard details{margin:6px 0 10px}.hcard summary{cursor:pointer;color:var(--accent);font-size:.9rem;padding:6px 0}
+.hcard summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hcard .hdet dt{font-weight:700}
