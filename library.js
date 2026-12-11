@@ -207,7 +207,7 @@
     ['سامراء — الإمامان الهادي والعسكري (ع)', ['z-askariyyayn-1', 'z-askariyyayn-2', 'z-askariyyayn-3']],
     ['مشهد المقدسة — الإمام الرضا (ع)', ['z-rida-1', 'z-rida-2', 'z-rida-3']],
     ['الشام — السيدة زينب (ع)', []],
-    ['المدائن — سلمان الفارسي (رض)', ['z-salman-1', 'z-salman-2']],
+    ['المدائن — سلمان المحمدي (رض)', ['z-salman-1', 'z-salman-2']],
     ['الإمام المهدي (عج) وأمه', ['ziyrat-aale-yasin', 'z-mahdi-1', 'z-mahdi-2', 'z-ummqaim']],
     ['زيارات جامعة للأئمة (ع) والمشاهد', ['ziyarat-jamia-kabira', 'z-aimma', 'z-mashahid', 'z-mashahid-2']]
   ];
