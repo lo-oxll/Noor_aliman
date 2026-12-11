@@ -99,20 +99,19 @@ h2{font-size:.95rem;color:var(--gold-text);margin-bottom:10px;padding-right:8px;
 .store b{font-size:.95rem;direction:ltr;text-align:right}
 [data-theme="dark"] .store{background:#17273b;border-color:#26394f}
 
-footer{text-align:center;color:var(--muted);font-size:.85rem;margin-top:30px}
 @media (max-width:380px){.grid,.apps{grid-template-columns:1fr}.tile.wide{grid-column:auto}}
 
 /* أزرار النسخ والمشاركة */
 .actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:22px 0 0}
-.actions button{
+.actions button,.actions a.act{
   display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;
   border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.85rem;
-  cursor:pointer;box-shadow:var(--shadow);
+  cursor:pointer;box-shadow:var(--shadow);text-decoration:none;
 }
 .actions button[hidden]{display:none}
 .actions button.done{border-color:var(--accent);color:var(--accent)}
 .actions .i{width:1rem;height:1rem;color:var(--gold)}
-.actions button:focus-visible,#qrClose:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.actions button:focus-visible,.actions a.act:focus-visible,#qrClose:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 /* نافذة QR */
 dialog{border:none;border-radius:20px;padding:0;background:transparent;max-width:92vw}
@@ -168,7 +167,6 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
 .c1{--c:#1f4b8f}.c2{--c:#b8893f}.c3{--c:#16335a}.c4{--c:#8a5a2b}.c5{--c:#2b6a8a}.c6{--c:#5a4a8c}
-footer a{color:inherit}
 .favbtn{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--text);font:inherit;cursor:pointer;margin-inline-start:auto}
 .favbtn.on{color:var(--gold-text);border-color:var(--gold)}
 .fonttools{align-items:center;flex-wrap:wrap}
@@ -215,8 +213,6 @@ body.reading .libbar,body.reading .rtitle,body.reading .back{color:#d9b866}
 .skip{position:absolute;right:8px;top:-64px;z-index:50;background:var(--accent);color:var(--bg);padding:10px 16px;border-radius:0 0 12px 12px;text-decoration:none}
 .skip:focus{top:0;outline:2px solid var(--gold);outline-offset:2px}
 #lib:focus,#home:focus{outline:none}
-.hijri-fix{align-self:flex-start;font-size:.74rem;color:var(--muted);text-decoration:underline;padding:4px 0}
-.hijri-fix:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;max-width:536px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--accent);color:var(--bg);padding:10px 12px 10px 16px;border-radius:14px;box-shadow:var(--shadow)}
 .updbar[hidden]{display:none}
 .updbar button{min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:var(--bg);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
