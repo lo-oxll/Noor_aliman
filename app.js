@@ -17,7 +17,7 @@
   function applyTheme(t) {
     root.setAttribute('data-theme', t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'dark' ? '#0e0f0e' : '#f6f5f1');
+    if (m) m.setAttribute('content', t === 'dark' ? '#0f1b2b' : '#f4efe2');
     themeBtn.setAttribute('aria-label', t === 'dark' ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي');
   }
   applyTheme(root.getAttribute('data-theme') || 'light');
