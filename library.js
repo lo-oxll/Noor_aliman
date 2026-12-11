@@ -469,7 +469,6 @@
       r[1].forEach(function (x) { urls.push('ghurar/' + x.id + '.json'); });
       r[2].forEach(function (x) { urls.push('mafatih/' + x.id + '.json'); });
       ['khutab', 'kutub', 'hikam'].forEach(function (k) { urls.push('nahj/' + k + '.json'); });
-      urls.push('adab/haircut.json', 'adab/nails.json');
       return urls;
     });
   }
@@ -726,7 +725,7 @@
     a.appendChild(t); box.appendChild(a);
   }
 
-  /* ---------- مواقيت الصلاة والقبلة ---------- */
+  /* ---------- مواقيت الصلاة ---------- */
   var CITIES = [
     ['النجف الأشرف', 31.9961, 44.3317, 'Asia/Baghdad'], ['كربلاء المقدسة', 32.616, 44.0249, 'Asia/Baghdad'], ['بغداد', 33.3152, 44.3661, 'Asia/Baghdad'],
     ['الكاظمية', 33.3797, 44.3438, 'Asia/Baghdad'], ['سامراء', 34.198, 43.8739, 'Asia/Baghdad'], ['الحلة', 32.4637, 44.4196, 'Asia/Baghdad'],
@@ -748,7 +747,7 @@
     if (loc && ci === -1) site = { name: loc.name, lat: loc.lat, lon: loc.lon, tz: loc.tz };
     else { var c = CITIES[ci] || CITIES[0]; site = { name: c[0], lat: c[1], lon: c[2], tz: c[3] }; }
     clear();
-    lib.appendChild(topbar('#/', 'الرئيسية', 'مواقيت الصلاة والقبلة'));
+    lib.appendChild(topbar('#/', 'الرئيسية', 'مواقيت الصلاة'));
     var sel = el('select', 'yearsel'); sel.setAttribute('aria-label', 'المدينة');
     CITIES.forEach(function (c, i) { var o = el('option', null, c[0]); o.value = i; if (i === ci) o.selected = true; sel.appendChild(o); });
     if (loc) { var o2 = el('option', null, 'موقعي: ' + loc.name); o2.value = -1; if (ci === -1) o2.selected = true; sel.appendChild(o2); }
@@ -785,16 +784,6 @@
     lib.appendChild(dl); lib.appendChild(nav);
     if (rows.some(function (r) { return r[1] === null; })) lib.appendChild(el('p', 'note', 'في هذا الموقع والتاريخ لا يبلغ الفجر أو المغرب الزاوية المحددة (ليالٍ بيضاء)؛ ارجع إلى مرجعك لحكم هذه الحالة.'));
     lib.appendChild(el('p', 'note', 'حساب فلكي تقريبي على طريقة معهد ليفا بقم (الفجر عند ١٦° تحت الأفق، والمغرب عند ذهاب الحمرة المشرقية تقريباً ٤°). منتصف الليل الشرعي: منتصف المدة بين الغروب والفجر. يُستحسن الاحتياط بدقائق، وراجع تقويم مرجعك.'));
-    var q = Hilal.qibla(site.lat, site.lon);
-    lib.appendChild(el('h3', 'grp', 'اتجاه القبلة'));
-    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'compass'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'اتجاه القبلة ' + Math.round(q) + ' درجة من الشمال');
-    var circ = document.createElementNS(NS, 'circle'); circ.setAttribute('cx', 50); circ.setAttribute('cy', 50); circ.setAttribute('r', 46); circ.setAttribute('class', 'cring'); svg.appendChild(circ);
-    var n = document.createElementNS(NS, 'text'); n.setAttribute('x', 50); n.setAttribute('y', 14); n.setAttribute('text-anchor', 'middle'); n.setAttribute('class', 'cn'); n.textContent = 'ش'; svg.appendChild(n);
-    var g = document.createElementNS(NS, 'g'); g.setAttribute('transform', 'rotate(' + q.toFixed(1) + ' 50 50)');
-    var ar = document.createElementNS(NS, 'path'); ar.setAttribute('d', 'M50 20 L58 52 L50 46 L42 52 Z'); ar.setAttribute('class', 'carrow'); g.appendChild(ar); svg.appendChild(g);
-    lib.appendChild(svg);
-    lib.appendChild(el('p', 'note', 'القبلة: ' + q.toFixed(1) + '° من الشمال الحقيقي باتجاه عقارب الساعة. ضع الجوال أفقياً واستعن ببوصلة جهازك؛ السهم يبيّن الاتجاه بالنسبة للشمال.'));
   }
 
   /* ---------- المناسبات + ملف التقويم ---------- */
@@ -1003,85 +992,6 @@
     lib.appendChild(el('p', 'note', 'طريقة الحساب: يدخل القمر العقرب حين يبلغ طوله الفلكي الظاهري ٢١٠° ويخرج عند ٢٤٠° (البروج الاستوائية)، والأوقات بتوقيت بغداد وتقريبية بفارق دقائق. بعض التقاويم تعتمد البروج النجمية أو مدينة أخرى فيختلف التوقيت. المضمون الديني نقل بالمعنى فراجع المصادر الأصلية ومرجعك.'));
   }
 
-  /* ---------- الحلاقة وقص الأظافر ---------- */
-  var WDN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  var KL = { good: 'يُستحب', bad: 'يُكره', mixed: 'محايد أو مختلف فيه' };
-  function kindOf(list) {
-    if (!list.length) return null;
-    var g = list.some(function (x) { return x.kind === 'good'; }), b = list.some(function (x) { return x.kind === 'bad'; }), m = list.some(function (x) { return x.kind === 'mixed'; });
-    return m || (g && b) ? 'mixed' : g ? 'good' : 'bad';
-  }
-  function dayEntries(data, name) { return (data.weekdays || []).filter(function (x) { return x.day === name; }); }
-  function monthEntry(month, d) { return (month || []).filter(function (x) { return x.d === d; })[0] || null; }
-  function adabSection(title, data, month, monthNote, monthSrc, today) {
-    var wrap = el('div');
-    wrap.appendChild(el('h3', 'grp', title));
-    var by = { good: [], bad: [], mixed: [] };
-    WDN.forEach(function (n) { var k = kindOf(dayEntries(data, n)); if (k) by[k].push(n); });
-    var c = el('div', 'hcard' + (by.bad.length ? '' : ' now'));
-    c.appendChild(el('h3', null, 'أيام الأسبوع'));
-    ['good', 'bad', 'mixed'].forEach(function (k) {
-      if (!by[k].length) return;
-      c.appendChild(el('p', 'hstart v' + k, KL[k] + ': ' + by[k].join('، ')));
-    });
-    if (!by.good.length && !by.bad.length && !by.mixed.length) c.appendChild(el('p', 'rs', 'لم أجد رواية في تخصيص يوم من أيام الأسبوع.'));
-    if (!by.bad.length) c.appendChild(el('p', 'rs', 'لم أجد رواية تكره يوماً بعينه من أيام الأسبوع.'));
-    var det = el('details'); det.appendChild(el('summary', null, 'الروايات وتفصيلها'));
-    WDN.forEach(function (n) {
-      dayEntries(data, n).forEach(function (x) {
-        var p = el('p', 'rs'); p.appendChild(el('strong', 'v' + x.kind, n + ' — ' + KL[x.kind] + ': '));
-        p.appendChild(document.createTextNode(x.text + ' ')); p.appendChild(el('small', null, '(' + x.src + ')')); det.appendChild(p);
-      });
-    });
-    c.appendChild(det); wrap.appendChild(c);
-
-    var m = el('div', 'hcard');
-    m.appendChild(el('h3', null, 'أيام الشهر الهجري'));
-    var g = { good: [], bad: [], mixed: [] };
-    month.forEach(function (x) { g[x.kind].push(x.d); });
-    ['good', 'bad', 'mixed'].forEach(function (k) {
-      if (g[k].length) m.appendChild(el('p', 'hstart v' + k, KL[k] + ': ' + g[k].map(arNum).join('، ')));
-    });
-    var det2 = el('details'); det2.appendChild(el('summary', null, 'تفصيل الأيام الثلاثين'));
-    var dl = el('dl', 'hdet');
-    month.forEach(function (x) { dl.appendChild(el('dt', 'v' + x.kind, arNum(x.d))); dl.appendChild(el('dd', null, x.text)); });
-    det2.appendChild(dl); m.appendChild(det2);
-    m.appendChild(el('p', 'rs', monthNote));
-    m.appendChild(el('p', 'rs', 'المصدر: ' + monthSrc));
-    wrap.appendChild(m);
-    return wrap;
-  }
-  function todayLine(label, data, month, wd, hd) {
-    var k1 = kindOf(dayEntries(data, wd)), e = monthEntry(month, hd), p = el('p', 'hstart');
-    p.appendChild(el('strong', null, label + ': '));
-    p.appendChild(document.createTextNode('يوم الأسبوع (' + wd + ') — ' + (k1 ? KL[k1] : 'لا رواية') + '؛ اليوم الهجري (' + arNum(hd) + ') — ' + (e ? KL[e.kind] + ' (' + e.text + ')' : 'لا رواية') + '.'));
-    return p;
-  }
-  function adabView() {
-    Promise.all([load('adab/haircut.json'), load('adab/nails.json')]).then(function (r) {
-      var hair = r[0], nails = r[1], month = hair.monthDays || [], t = window.__today;
-      var wd = WDN[new Date(t.ts).getUTCDay()], hd = t.h;
-      clear();
-      lib.appendChild(topbar('#/', 'الرئيسية', 'الحلاقة وقص الأظافر'));
-      lib.appendChild(el('p', 'note', 'الأيام الهجرية هنا تتبع تاريخ التطبيق (تقدير فلكي حتى يثبت الهلال)؛ راجع «توقع الأهلة». التصنيف مستنبط من الروايات المنقولة، وليس فتوى.'));
-      var c = el('div', 'hcard now');
-      c.appendChild(el('h3', null, 'اليوم: ' + wd + ' ' + arNum(hd.day) + ' ' + MONTHS[hd.month - 1]));
-      c.appendChild(todayLine('الحلاقة', hair, month, wd, hd.day));
-      c.appendChild(todayLine('قص الأظافر', nails, month, wd, hd.day));
-      lib.appendChild(c);
-      lib.appendChild(adabSection('الحلاقة (قص الشعر)', hair, month, hair.monthNote, hair.monthSrc));
-      lib.appendChild(adabSection('قص الأظافر', nails, month, nails.monthNote, hair.monthSrc));
-      [['ما ورد في الحلاقة', hair], ['ما ورد في قص الأظافر', nails]].forEach(function (s) {
-        var b = el('div', 'hcard'); b.appendChild(el('h3', null, s[0]));
-        var u = el('ul', 'bul');
-        s[1].general.forEach(function (x) { var li = el('li', null, x.text + ' '); li.appendChild(el('small', 'rs', '(' + x.src + ')')); u.appendChild(li); });
-        b.appendChild(u); lib.appendChild(b);
-      });
-      lib.appendChild(el('p', 'note', hair.note));
-      lib.appendChild(el('p', 'note', nails.note));
-    }).catch(fail);
-  }
-
   /* ---------- التفسير عند الضغط على آية ---------- */
   /* الملفات: tafsir/index.json = [{id,t}] و tafsir/<id>/<رقم السورة>.json = [[منآية, إلىآية, "النص"], ...] (يفصل بين الفقرات سطر جديد) */
   var tf = null;
@@ -1210,7 +1120,6 @@
     else if (s === 'search') searchView(h[1] ? decodeURIComponent(h[1]) : '');
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
-    else if (s === 'adab') adabView();
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }
