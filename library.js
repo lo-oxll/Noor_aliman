@@ -689,9 +689,20 @@
       lib.appendChild(fontTools(true));
       var body = el('article', 'reader quran');
       if (m.n !== 1 && m.n !== 9) body.appendChild(el('p', 'bsm', 'بِسمِ اللَّهِ الرَّحمٰنِ الرَّحيمِ'));
-      var txt = '';
-      d.a.forEach(function (a, k) { txt += a + ' ﴿' + arNum(k + 1) + '﴾' + (d.s.indexOf(k + 1) > -1 ? ' ۩' : '') + ' '; });
-      body.appendChild(el('p', null, txt.trim()));
+      var qp = el('p');
+      d.a.forEach(function (a, k) {
+        var sp = el('span', 'ay', a + ' ﴿' + arNum(k + 1) + '﴾' + (d.s.indexOf(k + 1) > -1 ? ' ۩' : ''));
+        sp.setAttribute('role', 'button'); sp.tabIndex = 0; sp.dataset.n = k + 1;
+        sp.setAttribute('aria-label', 'تفسير الآية ' + arNum(k + 1));
+        qp.appendChild(sp); qp.appendChild(document.createTextNode(' '));
+      });
+      qp.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('.ay') : null; if (t) tfOpen(m.n, m.t, +t.dataset.n, d.a, t); });
+      qp.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var t = e.target.closest ? e.target.closest('.ay') : null; if (t) { e.preventDefault(); tfOpen(m.n, m.t, +t.dataset.n, d.a, t); }
+      });
+      body.appendChild(qp);
+      lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
       lib.appendChild(body);
       if (d.s.length) lib.appendChild(el('p', 'note', '۩ موضع سجدة. السجدة الواجبة عند الإمامية في أربع سور: السجدة وفصلت والنجم والعلق.'));
       lib.appendChild(el('p', 'note', 'المصدر: Tanzil Project (tanzil.net) — Creative Commons Attribution 3.0 — النص غير معدَّل.'));
@@ -804,7 +815,7 @@
     lib.appendChild(el('p', 'note', 'مناسبات السنة القادمة. التواريخ بعد آخر شهر ثابت رسمياً تقديرية وقد تتغير بيوم بحسب ثبوت الهلال.'));
     var b = el('button', 'more', 'إضافة الكل إلى تقويم الجوال (.ics)'); b.type = 'button';
     b.addEventListener('click', function () {
-      var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Noor Aliman//AR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:نور الإيمان', 'X-WR-TIMEZONE:Asia/Baghdad'];
+      var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Noor Aliman//AR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:مَلاذ الخاشعين', 'X-WR-TIMEZONE:Asia/Baghdad'];
       var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
       ev.forEach(function (e, i) {
         var d = new Date(e.ts), ymd = d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate());
@@ -1071,12 +1082,120 @@
     }).catch(fail);
   }
 
+  /* ---------- التفسير عند الضغط على آية ---------- */
+  /* الملفات: tafsir/index.json = [{id,t}] و tafsir/<id>/<رقم السورة>.json = [[منآية, إلىآية, "النص"], ...] (يفصل بين الفقرات سطر جديد) */
+  var tf = null;
+  function tfDom() {
+    if (tf) return tf;
+    var d = el('div', 'tfsheet'); d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'التفسير');
+    var bar = el('div', 'tfbar'), title = el('strong', 'tftitle'), done = el('button', 'tfdone', 'تم'); done.type = 'button';
+    bar.appendChild(title); bar.appendChild(done);
+    var tabs = el('div', 'tftabs'); tabs.setAttribute('role', 'tablist');
+    var ayah = el('p', 'tfayah'), body = el('div', 'tfbody');
+    var foot = el('div', 'tffoot'), prev = el('button', 'tfnav', '‹ السابق'), lab = el('strong', 'tflab'), next = el('button', 'tfnav', 'التالي ›');
+    prev.type = 'button'; next.type = 'button'; foot.appendChild(prev); foot.appendChild(lab); foot.appendChild(next);
+    [bar, tabs, ayah, body, foot].forEach(function (x) { d.appendChild(x); });
+    document.body.appendChild(d);
+    done.addEventListener('click', tfClose);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !d.hidden) tfClose(); });
+    tf = { d: d, title: title, tabs: tabs, ayah: ayah, body: body, foot: foot, prev: prev, next: next, lab: lab, done: done, st: null, tok: 0 };
+    return tf;
+  }
+  function tfClose() {
+    if (!tf || tf.d.hidden) return;
+    tf.d.hidden = true; document.body.style.overflow = '';
+    var o = tf.st && tf.st.opener; if (o && o.focus) { try { o.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  function tfOpen(sura, name, n, ayat, opener) {
+    var t = tfDom();
+    t.st = { sura: sura, name: name, n: n, ayat: ayat, book: sget('tfb', 0), books: null, rows: null, opener: opener };
+    t.d.hidden = false; document.body.style.overflow = 'hidden';
+    t.body.textContent = ''; t.tabs.textContent = ''; t.foot.hidden = true; t.done.focus();
+    t.title.textContent = 'تفسير';
+    load('tafsir/index.json').then(function (b) { return b; }, function () { return []; }).then(function (books) {
+      t.st.books = books; if (t.st.book >= books.length) t.st.book = 0; tfRender();
+    });
+  }
+  function tfRender() {
+    var t = tf, s = t.st, tok = ++t.tok, b = s.books[s.book];
+    t.title.textContent = 'تفسير سورة ' + s.name + ' — الآية ' + arNum(s.n);
+    t.ayah.textContent = (s.ayat[s.n - 1] || '') + ' ﴿' + arNum(s.n) + '﴾';
+    t.tabs.textContent = '';
+    s.books.forEach(function (x, i) {
+      var bt = el('button', 'tftab' + (i === s.book ? ' on' : ''), x.t); bt.type = 'button'; bt.setAttribute('role', 'tab'); bt.setAttribute('aria-selected', i === s.book);
+      bt.addEventListener('click', function () { s.book = i; sset('tfb', i); tfRender(); });
+      t.tabs.appendChild(bt);
+    });
+    t.body.textContent = ''; t.foot.hidden = true; t.body.scrollTop = 0;
+    if (!b) { t.body.appendChild(el('p', 'msg', 'لم تُضَف كتب التفسير إلى الموقع بعد.')); return; }
+    t.body.appendChild(el('p', 'msg', 'جارٍ التحميل…'));
+    load('tafsir/' + b.id + '/' + s.sura + '.json').then(function (rows) {
+      if (tok !== t.tok) return;
+      var i = -1; rows.forEach(function (r, k) { if (r[0] <= s.n && s.n <= r[1]) i = k; });
+      t.body.textContent = '';
+      if (i < 0) { t.body.appendChild(el('p', 'msg', 'لا يوجد في «' + b.t + '» كلام على هذه الآية بمفردها.')); return; }
+      String(rows[i][2]).split(/\n+/).forEach(function (p) { if (p.trim()) t.body.appendChild(el('p', null, p.trim())); });
+      t.lab.textContent = s.name + ': ' + (rows[i][0] === rows[i][1] ? arNum(rows[i][0]) : arNum(rows[i][0]) + '-' + arNum(rows[i][1]));
+      t.foot.hidden = false;
+      function go(btn, j) {
+        btn.disabled = !rows[j];
+        btn.onclick = function () { s.n = rows[j][0]; tfRender(); };
+      }
+      go(t.prev, i - 1); go(t.next, i + 1);
+    }).catch(function (e) {
+      if (tok !== t.tok) return;
+      t.body.textContent = '';
+      t.body.appendChild(el('p', 'msg', isOffline(e) ? 'هذا التفسير غير محفوظ على جهازك ولا يوجد اتصال بالإنترنت.' : 'نص «' + b.t + '» لسورة ' + s.name + ' غير مضاف إلى الموقع بعد.'));
+    });
+  }
+
+  /* ---------- كتب النصوص: ضياء الصالحين وطب المعصومين ---------- */
+  /* الملفات: <dir>/index.json = [{id,t,g?}] و <dir>/<id>.json = {t, p:["فقرة", ...]} */
+  var BOOKS = {
+    diya: { dir: 'diya', t: 'ضياء الصالحين', note: 'الأدعية والأعمال والآداب.' },
+    tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'ما ورد في الطب والعلاج عن النبي والزهراء والأئمة الاثني عشر (عليهم السلام).' }
+  };
+  function bookHome(key) {
+    var B = BOOKS[key];
+    load(B.dir + '/index.json').then(function (idx) {
+      clear();
+      lib.appendChild(topbar('#/', 'الرئيسية', B.t));
+      lib.appendChild(el('p', 'note', B.note));
+      if (!idx.length) { lib.appendChild(el('p', 'msg', 'لم تُضَف نصوص هذا الكتاب إلى الموقع بعد.')); return; }
+      var last = null, holder = el('div');
+      var items = idx.map(function (x) { return { href: '#/' + key + '/' + x.id, title: x.t, sub: x.g }; });
+      var f = listView(items, holder);
+      lib.appendChild(searchBox('ابحث في العناوين…', f)); lib.appendChild(holder);
+    }).catch(fail);
+  }
+  function bookRead(key, id) {
+    var B = BOOKS[key];
+    Promise.all([load(B.dir + '/index.json'), load(B.dir + '/' + id + '.json')]).then(function (r) {
+      var idx = r[0], d = r[1], i = idx.findIndex(function (x) { return String(x.id) === id; });
+      if (i < 0) return fail();
+      var title = B.t + ' — ' + d.t; clear();
+      lib.appendChild(topbar('#/' + key, B.t, ''));
+      lib.appendChild(el('h2', 'rtitle', d.t));
+      lib.appendChild(favBtn(title));
+      lib.appendChild(fontTools());
+      var body = el('article', 'reader');
+      d.p.forEach(function (p) { body.appendChild(el('p', null, T(p))); });
+      lib.appendChild(body);
+      lib.appendChild(reviewNote());
+      var nav = el('div', 'pager');
+      if (i > 0) nav.appendChild(link('#/' + key + '/' + idx[i - 1].id, 'pg', '‹ السابق'));
+      if (i < idx.length - 1) nav.appendChild(link('#/' + key + '/' + idx[i + 1].id, 'pg', 'التالي ›'));
+      lib.appendChild(nav);
+      afterRender(title);
+    }).catch(fail);
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
-    stopAuto();
+    stopAuto(); tfClose();
     var h = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     applyFs();
-    if (!h.length) { readerHash = null; backBtn.hidden = true; hs.hidden = false; chrome(true); renderHome(); renderScorpio(); lib.hidden = true; home.hidden = false; document.title = 'نور الإيمان'; window.scrollTo(0, 0); return; }
+    if (!h.length) { readerHash = null; backBtn.hidden = true; hs.hidden = false; chrome(true); renderHome(); renderScorpio(); lib.hidden = true; home.hidden = false; document.title = 'مَلاذ الخاشعين'; window.scrollTo(0, 0); return; }
     home.hidden = true; lib.hidden = false; hs.hidden = true; backBtn.hidden = false; chrome(false); backBtn.href = '#/';
     lib.setAttribute('tabindex', '-1'); try { lib.focus({ preventScroll: true }); } catch (e) {}
     var s = h[0];
@@ -1092,6 +1211,7 @@
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
     else if (s === 'adab') adabView();
+    else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }
   window.addEventListener('hashchange', route);
