@@ -1,7 +1,8 @@
 (function () {
   var home = document.getElementById('home'), lib = document.getElementById('lib');
   var headEl = document.querySelector('.head'), occEl = document.getElementById('occasion');
-  function chrome(show) { headEl.hidden = !show; occEl.hidden = !show; }
+  var actBar = document.getElementById('actBar'), offProgEl = document.getElementById('offProg');
+  function chrome(show) { headEl.hidden = !show; occEl.hidden = !show; if (actBar) actBar.hidden = !show; if (offProgEl) offProgEl.hidden = !show; }
   var cache = {};
   var MONTHS = window.__months;
 
