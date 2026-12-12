@@ -13,5 +13,10 @@ for s in json.load(open('mafatih/index.json',encoding='utf-8')):
         out.append(['مفاتيح الجنان', f"#/mafatih/{s['id']}/{hid}", re.sub(r'\s+',' ',ht), s['t'][:40]])
 for x in json.load(open('quran/index.json',encoding='utf-8')):
     out.append(['القرآن الكريم', f"#/quran/{x['n']}", f"سورة {x['t']}", f"{x['c']} آية"])
+try:
+    for x in json.load(open('diya/index.json',encoding='utf-8')):
+        out.append(['ضياء الصالحين', f"#/diya/{x['id']}", x['t'], x.get('g','')])
+except FileNotFoundError:
+    pass
 json.dump(out,open('search.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 print(len(out))
