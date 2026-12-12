@@ -35,7 +35,9 @@
     lib.appendChild(m);
     if (off) lib.appendChild(link('#/about', 'more', 'تنزيل المحتوى للعمل دون إنترنت'));
   }
-  function reviewNote() {
+  function diyaFile(id) { return 'diya/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
+  function reviewNote(key) {
+    if (key === 'diya') return el('p', 'note review', 'تنبيه: نُقل هذا الكتاب من نسخة مصوّرة بالتعرف الآلي على الحروف (OCR)، وبلا تشكيل، ومعه تصحيح آلي للأخطاء؛ فقد توجد أخطاء إملائية أو كلمات مغلوطة أو تقطيع في الفقرات. لا تعتمد عليه في القراءة المتعبَّد بها، وقابله بالنسخة المطبوعة أو بمصدر موثوق (ويُشار إلى أرقام صفحات الطبعة المطبوعة تحت عنوان كل فصل).');
     return el('p', 'note review', 'تنبيه: هذا النص مأخوذ آلياً من مصادر رقمية ولم يُراجَع لغوياً مراجعة بشرية كاملة؛ قد توجد أخطاء إملائية أو تقطيع في بعض المواضع. قابله بنسخة مطبوعة موثوقة عند الحاجة.');
   }
   var backBtn = document.getElementById('backBtn');
@@ -462,8 +464,9 @@
 
   /* كل ملفات النصوص المطلوبة للعمل دون إنترنت (الفهارس أولاً) */
   function allUrls() {
-    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json')]).then(function (r) {
+    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; })]).then(function (r) {
       var urls = ['duas/index.json', 'ghurar/index.json', 'mafatih/index.json', 'quran/index.json'];
+      if (r[3].length) { urls.push('diya/index.json'); r[3].forEach(function (x) { urls.push(diyaFile(x.id)); }); }
       for (var qn = 1; qn <= 114; qn++) urls.push('quran/' + qn + '.json');
       r[0].forEach(function (x) { urls.push(duaUrl(x)); });
       r[1].forEach(function (x) { urls.push('ghurar/' + x.id + '.json'); });
@@ -852,8 +855,9 @@
     var out = [], MAX = 80, failed = 0;
     function add(kind, href, title, p) { if (out.length < MAX) out.push({ kind: kind, href: href, title: title, p: p }); }
     function has(p) { return norm(p).indexOf(q) > -1; }
-    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json')]).then(function (r) {
+    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; })]).then(function (r) {
       var jobs = [];
+      r[3].forEach(function (x) { jobs.push(['y', x]); });
       r[0].forEach(function (x) { jobs.push(['d', x]); });
       ['khutab', 'kutub', 'hikam'].forEach(function (k) { jobs.push(['n', k]); });
       r[1].forEach(function (x) { jobs.push(['g', x]); });
@@ -871,6 +875,9 @@
             var txt = j[1] === 'hikam' ? row[1] : row[2];
             if (has(txt)) add('نهج البلاغة', j[1] === 'hikam' ? '#/nahj/hikam' : '#/nahj/' + j[1] + '/' + row[0], (j[1] === 'khutab' ? 'خطبة ' : j[1] === 'kutub' ? 'كتاب ' : 'حكمة ') + row[0], txt);
           });
+        });
+        else if (j[0] === 'y') p = load(diyaFile(j[1].id)).then(function (d) {
+          var hit = d.p.filter(has)[0]; if (hit) add('ضياء الصالحين', '#/diya/' + j[1].id, d.t, hit);
         });
         else if (j[0] === 'g') p = load('ghurar/' + j[1].id + '.json').then(function (d) {
           var c = 0; d.groups.forEach(function (g) { g.i.forEach(function (it) { if (c < 3 && has(it[1])) { c++; add('غرر الحكم', '#/ghurar/' + j[1].id, j[1].title + ' (' + it[0] + ')', it[1]); } }); });
@@ -1062,7 +1069,7 @@
   /* ---------- كتب النصوص: ضياء الصالحين وطب المعصومين ---------- */
   /* الملفات: <dir>/index.json = [{id,t,g?}] و <dir>/<id>.json = {t, p:["فقرة", ...]} */
   var BOOKS = {
-    diya: { dir: 'diya', t: 'ضياء الصالحين', note: 'الأدعية والأعمال والآداب.' },
+    diya: { dir: 'diya', t: 'ضياء الصالحين', note: 'ضياء الصالحين للحاج محمد صالح الجوهرجي: الأدعية والأعمال والزيارات بحسب أيام الأسبوع والشهور. النص آلي من نسخة مصوّرة وبلا تشكيل (أرقام الصفحات تحت كل عنوان).' },
     tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'ما ورد في الطب والعلاج عن النبي والزهراء والأئمة الاثني عشر (عليهم السلام).' }
   };
   function bookHome(key) {
@@ -1080,7 +1087,7 @@
   }
   function bookRead(key, id) {
     var B = BOOKS[key];
-    Promise.all([load(B.dir + '/index.json'), load(B.dir + '/' + id + '.json')]).then(function (r) {
+    Promise.all([load(B.dir + '/index.json'), load(B.dir === 'diya' ? diyaFile(id) : B.dir + '/' + id + '.json')]).then(function (r) {
       var idx = r[0], d = r[1], i = idx.findIndex(function (x) { return String(x.id) === id; });
       if (i < 0) return fail();
       var title = B.t + ' — ' + d.t; clear();
@@ -1091,7 +1098,7 @@
       var body = el('article', 'reader');
       d.p.forEach(function (p) { body.appendChild(el('p', null, T(p))); });
       lib.appendChild(body);
-      lib.appendChild(reviewNote());
+      lib.appendChild(reviewNote(key));
       var nav = el('div', 'pager');
       if (i > 0) nav.appendChild(link('#/' + key + '/' + idx[i - 1].id, 'pg', '‹ السابق'));
       if (i < idx.length - 1) nav.appendChild(link('#/' + key + '/' + idx[i + 1].id, 'pg', 'التالي ›'));
