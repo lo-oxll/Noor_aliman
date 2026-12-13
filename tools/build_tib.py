@@ -18,14 +18,18 @@ def disp(t):
     t = re.sub(r"ه$", "ة", t)
     return t if t.startswith(("وجع", "ضعف", "ضيق", "ماء", "دهن")) else "ال" + t if not t.startswith("ال") else t
 P = src["passages"]; ent = {e["term"]: e for e in src["entries"]}
-freq = {t: len(e["passage_ids"]) for t, e in ent.items()}
+freq = collections.Counter()
+for p in P:
+    for t in p["terms"]: freq[t] += 1
 by = collections.defaultdict(list)
 for p in P:
-    if not p["terms"]: continue
+    if not p["terms"] or not p["text"].strip(): continue
     by[min(p["terms"], key=lambda t: (freq[t], t))].append(p)
 def key(p): s = p["sources"][0]; return (s["book"], s["page"], p["id"])
 def tag(srcs):
-    return " (" + "، ".join(f"{BK[s['book']]} ص{str(s['page']).translate(AD)}" for s in srcs[:3]) + ("…" if len(srcs) > 3 else "") + ")"
+    g = collections.OrderedDict()
+    for s in srcs[:6]: g.setdefault(s["book"], []).append(str(s["page"]).translate(AD))
+    return " (" + "، ".join(f"{BK[b]} ص{'، '.join(pp[:3])}" for b, pp in list(g.items())[:3]) + ")"
 def paras(ps):
     out, cur, cs = [], "", None
     for p in sorted(ps, key=key):
@@ -42,8 +46,26 @@ intro = ["هذا القسم جُمع من ستة كتب في الطب النبو
  f"عدد المقاطع في هذا القسم: {sum(len(v) for v in by.values())}."]
 idx.append({"id": "1", "t": "عن هذا القسم ومصادره", "g": "مقدمة"}); files["1"] = {"t": "عن هذا القسم ومصادره", "p": intro}; nid = 2
 CH = 120
+def emit(title, ch, cat, n):
+    global nid
+    parts = [ch[i:i + CH] for i in range(0, len(ch), CH)]
+    for k, part in enumerate(parts, 1):
+        tt = title + (f" — الجزء {str(k).translate(AD)}" if len(parts) > 1 else "")
+        idx.append({"id": str(nid), "t": tt, "g": CAT[cat] + " · " + str(n).translate(AD) + " مقطعاً"})
+        files[str(nid)] = {"t": tt, "p": part}; nid += 1
 for cat in ORDER:
+    misc = []
     for t in sorted((t for t in by if ent[t]["category"] == cat), key=disp):
+        ps = by[t]
+        if len(ps) < 4:
+            misc.append((disp(t), paras(ps))); continue
+        emit(disp(t), paras(ps), cat, len(ps)); continue
+    if misc:
+        ch = []
+        for name, pp in misc: ch.append("— " + name + " —"); ch += pp
+        emit("مواضيع متفرقة: " + CAT[cat], ch, cat, sum(len(p) for _, p in misc))
+for cat in []:
+    for t in []:
         ps = by[t]
         ch = paras(ps); parts = [ch[i:i + CH] for i in range(0, len(ch), CH)]
         for k, part in enumerate(parts, 1):
