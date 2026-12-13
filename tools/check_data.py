@@ -59,6 +59,40 @@ for folder in ("duas", "sahifa", "ziyarat", "ghurar", "mafatih", "quran", "nahj"
         if rel not in wanted:
             extra.append(rel)
 
+# ---- التفسير: صحة الفهرس والملفات وحدّ الملفات في المجلد ----
+try:
+    tf_books = load("tafsir/index.json")
+except Exception as e:  # noqa: BLE001
+    tf_books = []
+    invalid.append(("tafsir/index.json", str(e)[:80]))
+qidx = {x["n"]: x["c"] for x in load("quran/index.json")}
+tf_known = {f"{b['id']}-{g}" for b in tf_books for g in (1, 2)}
+tf_dir = ROOT / "tafsir"
+if tf_dir.is_dir():
+    for d in sorted(p for p in tf_dir.iterdir() if p.is_dir()):
+        files = sorted(d.glob("*.json"))
+        if len(files) >= 100:
+            invalid.append((f"tafsir/{d.name}/", f"{len(files)} ملفاً (الحد الأقصى 99)"))
+        if d.name not in tf_known:
+            extra.append(f"tafsir/{d.name}/   (كتاب غير مذكور في tafsir/index.json)")
+        g = int(d.name.rsplit("-", 1)[1]) if d.name.rsplit("-", 1)[-1].isdigit() else 0
+        for f in files:
+            n = int(f.stem) if f.stem.isdigit() else 0
+            rel = f"tafsir/{d.name}/{f.name}"
+            if not n or n not in qidx or (n <= 57) != (g == 1):
+                invalid.append((rel, "رقم سورة أو مجلد غير صحيح"))
+                continue
+            try:
+                rows = json.loads(f.read_text(encoding="utf-8"))
+                last = 0
+                for r in rows:
+                    assert len(r) == 3 and isinstance(r[2], str) and r[2].strip(), "صف غير صالح"
+                    assert 1 <= r[0] <= r[1] <= qidx[n], f"نطاق آيات خارج السورة {r[0]}-{r[1]}"
+                    assert r[0] > last, "صفوف متداخلة أو غير مرتبة"
+                    last = r[1]
+            except Exception as e:  # noqa: BLE001
+                invalid.append((rel, str(e)[:80]))
+
 print(f"مطلوب: {len(need)} ملفاً")
 print(f"ناقص: {len(missing)}")
 for rel, why in missing:
