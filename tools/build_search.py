@@ -16,6 +16,8 @@ for x in json.load(open('quran/index.json',encoding='utf-8')):
 try:
     for x in json.load(open('diya/index.json',encoding='utf-8')):
         out.append(['ضياء الصالحين', f"#/diya/{x['id']}", x['t'], x.get('g','')])
+    for x in json.load(open('tib/index.json',encoding='utf-8')):
+        out.append(['طب المعصومين', f"#/tib/{x['id']}", x['t'], x.get('g','')])
 except FileNotFoundError:
     pass
 json.dump(out,open('search.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
