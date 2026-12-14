@@ -2,7 +2,7 @@
 """يحوّل نصوص OCR (من ocr_books.py) إلى ملفات التفسير بصيغة المشروع.
 
 الاستعمال (من جذر المشروع):
-  pip install rapidfuzz
+  pip install rapidfuzz scikit-learn numpy scipy
   python3 tools/tafsir/build_tafsir.py --ocr "D:/ocr" [--books mizan,majma,noor,amthal] [--out .]
 
 الناتج:
@@ -10,11 +10,10 @@
   صيغة الملف: [[منآية, إلىآية, "النص"], ...]  (الفقرات مفصولة بسطر جديد)
   tools/tafsir/report.md              تقرير تغطية الآيات والآيات المشكوك فيها لمراجعتها
 
-طريقة العمل: يُقرأ نص كل صفحة، تُحذف الترويسات والحواشي، ويُحدَّد اسم السورة من ترويسة الصفحة،
-ثم تُكتشف بدايات كل مقطع تفسيري بمطابقة نص الآية المنقولة في الكتاب (مطابقة تقريبية تتحمل أخطاء
-OCR) مع نص الآيات في quran/<n>.json بشرط التقدم المتزايد داخل السورة، فيصير كل مقطع صفاً بنطاق آيات.
-ما لم يُطابَق يبقى ضمن المقطع السابق ويُذكر في التقرير؛ والآيات التي لا مقطع لها تظهر في الواجهة
-«لا يوجد … كلام على هذه الآية بمفردها».
+طريقة العمل: يُقرأ نص كل صفحة وتُحذف الترويسات والحواشي، ثم تُحاذى كل فقرة بالآية الأقرب لها
+(تشابه جيب التمام على ثلاثيات الحروف مع نص quran/<n>.json) بمسار متصاعد عبر الكتاب كله (Viterbi)
+يتحمل أخطاء OCR؛ فتتجمع الفقرات المتجاورة في صف [من, إلى, النص] ويمتد كل صف إلى ما قبل بداية
+الصف التالي. المحاذاة تقريبية وقد تزيح موضع بعض الفقرات بآية أو أكثر.
 """
 import argparse
 import json
@@ -191,13 +190,16 @@ def declared_count(p):
     return COUNT_WORDS.get(m2.group(1)) if m2 else None
 
 
+WIDEN = [0]
+
+
 def match_quote(q, sura, ptr, kfixed=None, thr=62, partial=False):
     """يطابق نص مقتبس q مع آيات sura؛ يعيد (من, إلى, نسبة) أو None."""
     if len(q) < 8:
         return None
     n = len(QURAN[sura]["raw"])
     best = None
-    passes = ((15, max(thr, 78)),) if partial else ((60, thr), (n, thr + 8))
+    passes = ((15 + WIDEN[0], max(thr, 78)),) if partial else ((60 + WIDEN[0], thr), (n, thr + 8))
     for window, th in passes:
         scores = []
         for v in range(max(1, ptr), min(n, ptr + window) + 1):
@@ -255,97 +257,91 @@ def match_fragment(q, sura, ptr, span=25, thr=88):
     return best
 
 
-# ---------------------------------------------------------------- البناء
+# ---------------------------------------------------------------- البناء (محاذاة متصاعدة Viterbi)
 def clean_text(t):
     t = BIDI.sub("", t)
     t = re.sub(r"^[©•●]\s*", "", t)
-    t = re.sub(r"\s+", " ", t).strip()
-    return t
+    return re.sub(r"\s+", " ", t).strip()
+
+
+MU = 0.0025       # كلفة التقدم بآية واحدة: تبقى الفقرات «الشارحة» مع الآية السابقة حتى يظهر دليل على التي بعدها
+BONUS = 0.12      # مكافأة صغيرة لآيات السورة المقروءة من ترويسة الصفحة
 
 
 def build_book(book, ocr_dir, report):
+    import numpy as np
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    allv = [(s, v) for s in range(1, 115) for v in range(1, len(QURAN[s]["raw"]) + 1)]
+    N = len(allv)
+    gidx = {sv: i for i, sv in enumerate(allv)}
+    sura_of = np.array([s for s, _ in allv])
+    vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 3), sublinear_tf=True, dtype=np.float32)
+    V = vec.fit_transform([QURAN[s]["norm"][v - 1] for s, v in allv])
+    VT = V.T.tocsr()
     bdir = Path(ocr_dir) / book
     vols = sorted((int(p.name), p) for p in bdir.iterdir() if p.is_dir())
-    cur, ptr = 0, 1
-    pending = {}     # سورة مرشحة بعيدة عن المتوقع -> عدد الصفحات المتتالية التي ظهرت فيها
-    rows = {}        # sura -> list of [a, b, [paras]]
-    pre = {}         # sura -> فقرات قبل أول مقطع
     stats = {"pages": 0, "anchors": 0, "unmatched": []}
+    paras = []                      # (فقرة، رقم الجزء، ملف)
+    pg_sura = {}
+    idx = np.arange(N, dtype=np.float32)
+    carry = np.where(np.arange(N) == 0, 0.0, -MU * idx).astype(np.float32)   # البداية: الآية الأولى
+    g_all = []
     for vol, vd in vols:
+        vparas, vsura = [], []
         for pf in sorted(vd.glob("*.txt")):
             stats["pages"] += 1
-            s, lines, hrng = read_page(pf, cur)
-            if s and s != cur:
-                if cur == 0 or s == cur + 1:
-                    cur, ptr, pending = s, 1, {}
-                else:                       # قفزة غير متوقعة: لا تُقبل إلا إن تكررت في ٣ صفحات متتالية
-                    pending = {s: pending.get(s, 0) + 1}
-                    if pending[s] >= 3:
-                        cur, ptr, pending = s, 1, {}
-            elif s == cur:
-                pending = {}
-            if not cur:
-                continue
-            page_anchor0 = stats["anchors"]
-            if hrng and book in ("mizan", "noor") and cur in QURAN:
-                n_ = len(QURAN[cur]["raw"])
-                a_, b_ = hrng
-                lst_ = rows.setdefault(cur, [])
-                if 1 <= a_ <= b_ <= n_ and a_ >= ptr and (not lst_ or a_ > lst_[-1][1]) and b_ - a_ < 12:
-                    hdr_hint = (a_, b_)
-                else:
-                    hdr_hint = None
-            else:
-                hdr_hint = None
-            first_para = True
+            s, lines, _ = read_page(pf, 0)
             for para in to_paragraphs(lines):
                 para = clean_text(para)
-                if not para:
-                    continue
-                if first_para and hdr_hint:
-                    first_para = False
-                    lst_ = rows.setdefault(cur, [])
-                    lst_.append([hdr_hint[0], hdr_hint[1], [], 0])
-                    ptr = hdr_hint[1] + 1
-                    stats["anchors"] += 1
-                    stats.setdefault("hdr", []).append((cur, f"{vol}/{pf.stem}", hdr_hint))
-                first_para = False
-                cand = quote_of(book, para)
-                hit = None
-                if cand and cand[0]:
-                    if cand[1] == "partial":
-                        hit = match_quote(cand[0], cur, ptr, None, 85 if book == "amthal" else 78, True)
-                    else:
-                        hit = match_quote(cand[0], cur, ptr, cand[1])
-                        if not hit and cand[1]:
-                            hit = match_quote(cand[0], cur, ptr)
-                    if not hit and book == "mizan" and re.match(r"^[^\u0621-\u064a]*و?قوله", para):
-                        hit = match_fragment(cand[0], cur, ptr)
-                    if not hit and re.match(r"^[^\u0621-\u064a]*و?قوله", para) and len(cand[0]) > 20:
-                        stats["unmatched"].append((cur, f"{vol}/{pf.stem}", para[:70]))
-                lst = rows.setdefault(cur, [])
-                if hit and (not lst or hit[0] > lst[-1][1] or (hit[0] > lst[-1][0] and hit[1] > lst[-1][1])):
-                    a, b, sc = hit
-                    if lst and a <= lst[-1][1]:
-                        lst[-1][1] = a - 1
-                    lst.append([a, b, [para], round(sc)])
-                    ptr = b + 1 if b < len(QURAN[cur]["raw"]) else b
-                    stats["anchors"] += 1
-                elif lst:
-                    lst[-1][2].append(para)
-                else:
-                    pre.setdefault(cur, []).append(para)
-    out = {}
-    for s, lst in rows.items():
-        lst = [r for r in lst if r[0] <= r[1]]
-        if not lst:
+                if para:
+                    vparas.append((para, f"{vol}/{pf.stem}"))
+                    vsura.append(s)
+        if not vparas:
             continue
-        a0 = lst[0][0]
-        if a0 > 1 and sum(len(x) for x in QURAN[s]["norm"][:a0 - 1]) < 15:
-            lst[0][0] = 1           # فواتح مثل «الم» و«طه» لا تُطابَق نصاً
-        if pre.get(s):
-            lst[0][2] = pre[s] + lst[0][2]
-        out[s] = [[r[0], r[1], "\n".join(r[2])] for r in lst]
+        X = vec.transform([norm(p)[:1500] for p, _ in vparas])
+        S = (X @ VT).toarray().astype(np.float32)           # فقرات × كل الآيات (تشابه جيب التمام)
+        for i, sv in enumerate(vsura):
+            if sv:
+                S[i, sura_of == sv] += BONUS
+        n = len(vparas)
+        back = np.zeros((n, N), dtype=np.int16 if N < 32000 else np.int32)
+        prev = carry
+        for i in range(n):
+            t = prev + MU * idx
+            cm = np.maximum.accumulate(t)
+            # موضع أقصى للتراكم
+            is_new = t >= cm
+            pos = np.where(is_new, np.arange(N), 0)
+            pos = np.maximum.accumulate(pos)
+            back[i] = pos
+            prev = S[i] + cm - MU * idx
+        end = int(np.argmax(prev))
+        path = np.zeros(n, dtype=np.int32)
+        cur = end
+        for i in range(n - 1, -1, -1):
+            path[i] = cur
+            cur = int(back[i, cur])
+        g_all.extend(zip(path.tolist(), vparas))
+        carry = np.full(N, -1e9, dtype=np.float32)
+        carry[end:] = -MU * (idx[end:] - end)
+        del S, back
+    # ---- بناء الصفوف
+    rows = {}
+    for g, (para, where) in g_all:
+        sura, verse = allv[g]
+        lst = rows.setdefault(sura, [])
+        if lst and lst[-1][0] == verse:
+            lst[-1][2].append(para)
+        else:
+            lst.append([verse, verse, [para]])
+            stats["anchors"] += 1
+    out = {}
+    for sura, lst in rows.items():
+        n_v = len(QURAN[sura]["raw"])
+        lst[0][0] = 1
+        for i, r in enumerate(lst):
+            r[1] = (lst[i + 1][0] - 1) if i + 1 < len(lst) else n_v
+        out[sura] = [[r[0], r[1], "\n".join(r[2])] for r in lst if r[0] <= r[1]]
     return out, stats
 
 

@@ -3,8 +3,8 @@
 
 المتطلبات (على جهازك):
   pip install pymupdf
-  تثبيت Tesseract + نموذج ara الدقيق (tessdata_best):
-    https://github.com/tesseract-ocr/tessdata_best/raw/main/ara.traineddata
+  تثبيت Tesseract + نموذج ara السريع (tessdata_fast) — هو الذي بُنيت عليه نتائج النور:
+    https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
   ضعه في مجلد tessdata ثم مرّر مساره بـ --tessdata (أو متغير TESSDATA_PREFIX).
 
 الاستعمال:
@@ -28,10 +28,10 @@ import fitz  # PyMuPDF
 
 # (book, regex لاسم الملف, رقم الجزء من الاسم, دقة التصيير)
 BOOKS = [
-    ("mizan", r"الميزان.*?ج\s*0*(\d+)", 200),
-    ("majma", r"تفسير الطبرسي.*?ج\s*0*(\d+)", 300),
-    ("noor", r"تفسير النور.*?الجزء\s*0*(\d+)", 300),
-    ("amthal", r"مختصر الامثل.*?ج\s*0*(\d+)", 200),
+    ("mizan", r"الميزان.*?ج\s*0*(\d+)", 150),
+    ("majma", r"تفسير الطبرسي.*?ج\s*0*(\d+)", 150),
+    ("noor", r"تفسير النور.*?الجزء\s*0*(\d+)", 150),
+    ("amthal", r"مختصر الامثل.*?ج\s*0*(\d+)", 150),
 ]
 
 
