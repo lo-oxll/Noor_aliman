@@ -37,8 +37,6 @@
     if (off) lib.appendChild(link('#/about', 'more', 'تنزيل المحتوى للعمل دون إنترنت'));
   }
   function tibFile(id) { return 'tib/' + Math.ceil(+id / 99) + '/' + id + '.json'; }
-  /* ملفات التفسير: ≤ ٥٧ ملفاً في كل مجلد → tafsir/<الكتاب>-1/ للسور 1-57 و tafsir/<الكتاب>-2/ للسور 58-114 */
-  function tfFile(book, sura) { return 'tafsir/' + book + '-' + (+sura <= 57 ? 1 : 2) + '/' + sura + '.json'; }
   function diyaFile(id) { return 'diya/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
   function reviewNote(key) {
     if (key === 'diya') return el('p', 'note review', 'تنبيه: نُقل هذا الكتاب من نسخة مصوّرة بالتعرف الآلي على الحروف (OCR)، وبلا تشكيل، ومعه تصحيح آلي للأخطاء؛ فقد توجد أخطاء إملائية أو كلمات مغلوطة أو تقطيع في الفقرات. لا تعتمد عليه في القراءة المتعبَّد بها، وقابله بالنسخة المطبوعة أو بمصدر موثوق (ويُشار إلى أرقام صفحات الطبعة المطبوعة تحت عنوان كل فصل).');
@@ -713,7 +711,6 @@
       lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
       lib.appendChild(body);
       if (d.s.length) lib.appendChild(el('p', 'note', '۩ موضع سجدة. السجدة الواجبة عند الإمامية في أربع سور: السجدة وفصلت والنجم والعلق.'));
-      lib.appendChild(el('p', 'note', 'المصدر: Tanzil Project (tanzil.net) — Creative Commons Attribution 3.0 — النص غير معدَّل.'));
       var nav = el('div', 'pager');
       if (i > 0) nav.appendChild(link('#/quran/' + r[0][i - 1].n, 'pg', '‹ ' + r[0][i - 1].t));
       if (i < r[0].length - 1) nav.appendChild(link('#/quran/' + r[0][i + 1].n, 'pg', r[0][i + 1].t + ' ›'));
@@ -1010,7 +1007,7 @@
   }
 
   /* ---------- التفسير عند الضغط على آية ---------- */
-  /* الملفات: tafsir/index.json = [{id,t}] و tafsir/<id>-<1|2>/<رقم السورة>.json = [[منآية, إلىآية, "النص"], ...] (يفصل بين الفقرات سطر جديد) */
+  /* الملفات: tafsir/index.json = [{id,t}] و tafsir/<id>/<رقم السورة>.json = [[منآية, إلىآية, "النص"], ...] (يفصل بين الفقرات سطر جديد) */
   var tf = null;
   function tfDom() {
     if (tf) return tf;
@@ -1056,7 +1053,7 @@
     t.body.textContent = ''; t.foot.hidden = true; t.body.scrollTop = 0;
     if (!b) { t.body.appendChild(el('p', 'msg', 'لم تُضَف كتب التفسير إلى الموقع بعد.')); return; }
     t.body.appendChild(el('p', 'msg', 'جارٍ التحميل…'));
-    load(tfFile(b.id, s.sura)).then(function (rows) {
+    load('tafsir/' + b.id + '/' + s.sura + '.json').then(function (rows) {
       if (tok !== t.tok) return;
       var i = -1; rows.forEach(function (r, k) { if (r[0] <= s.n && s.n <= r[1]) i = k; });
       t.body.textContent = '';
