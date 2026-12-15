@@ -470,7 +470,7 @@
     return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; }), load('tib/index.json').catch(function () { return []; })]).then(function (r) {
       var urls = ['duas/index.json', 'ghurar/index.json', 'mafatih/index.json', 'quran/index.json'];
       if (r[3].length) { urls.push('diya/index.json'); r[3].forEach(function (x) { urls.push(diyaFile(x.id)); }); }
-      if (r[4].length) { urls.push('tib/index.json'); r[4].forEach(function (x) { urls.push(tibFile(x.id)); }); }
+      if (r[4].length) { urls.push('tib/index.json'); urls.push('tib/foods.json'); r[4].forEach(function (x) { urls.push(tibFile(x.id)); }); }
       for (var qn = 1; qn <= 114; qn++) urls.push('quran/' + qn + '.json');
       r[0].forEach(function (x) { urls.push(duaUrl(x)); });
       r[1].forEach(function (x) { urls.push('ghurar/' + x.id + '.json'); });
@@ -1085,6 +1085,7 @@
       clear();
       lib.appendChild(topbar('#/', 'الرئيسية', B.t));
       lib.appendChild(el('p', 'note', B.note));
+      if (key === 'tib') lib.appendChild(link('#/tib/foods', 'more', 'الأمراض وما ورد من أغذيتها (جدول سريع)'));
       if (!idx.length) { lib.appendChild(el('p', 'msg', 'لم تُضَف نصوص هذا الكتاب إلى الموقع بعد.')); return; }
       var last = null, holder = el('div');
       var items = idx.map(function (x) { return { href: '#/' + key + '/' + x.id, title: x.t, sub: x.g }; });
@@ -1114,6 +1115,23 @@
     }).catch(fail);
   }
 
+
+  /* ---------- طب المعصومين: الأمراض وأغذيتها (tib/foods.json = [{disease, foods:[...]}]) ---------- */
+  function foodsView() {
+    load('tib/foods.json').then(function (d) {
+      var title = 'الأمراض وأغذيتها'; clear();
+      lib.appendChild(topbar('#/tib', 'طب المعصومين', title));
+      lib.appendChild(el('p', 'note', 'جدول مختصر: المرض وما ورد من أغذية أو مأكولات في علاجه أو الوقاية منه. ابحث باسم المرض أو الغذاء.'));
+      var holder = el('div');
+      var items = d.map(function (x) { return { href: '#/tib/foods', title: x.disease, sub: x.foods.join(' · ') }; });
+      var f = listView(items, holder);
+      lib.appendChild(searchBox('ابحث عن مرض أو غذاء…', f)); lib.appendChild(holder);
+      items.forEach(function (it) { it.node.addEventListener('click', function (e) { e.preventDefault(); }); });
+      lib.appendChild(reviewNote('tib'));
+      afterRender(title);
+    }).catch(fail);
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
     stopAuto(); tfClose();
@@ -1134,6 +1152,7 @@
     else if (s === 'search') searchView(h[1] ? decodeURIComponent(h[1]) : '');
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
+    else if (s === 'tib' && h[1] === 'foods') foodsView();
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }
