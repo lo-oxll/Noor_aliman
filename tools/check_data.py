@@ -35,8 +35,7 @@ need += [(f"{DFOLDER.get(x['c'], 'duas')}/{x['id']}.json", f"دعاء/زيارة
 need += [(f"ghurar/{x['id']}.json", f"غرر الحكم: {x.get('title', '')}") for x in ghurar]
 need += [(f"mafatih/{x['id']}.json", f"مفاتيح الجنان: {x.get('t', x.get('title', ''))}") for x in mafatih]
 need += [("diya/index.json", "فهرس")] + [(f"diya/{(int(x['id']) + 99) // 100}/{x['id']}.json", f"ضياء الصالحين: {x.get('t', '')}") for x in diya]
-need += [("tib/foods.json", "طب المعصومين: الأمراض وأغذيتها")]
-need += [("tib/index.json", "فهرس")] + [(f"tib/{(int(x['id']) + 98) // 99}/{x['id']}.json", f"طب المعصومين: {x.get('t', '')}") for x in tib]
+need += [("tib/index.json", "فهرس")] + [(f"tib/{x['id']}.json", f"طب المعصومين: {x.get('t', '')}") for x in tib]
 need += [(f"nahj/{k}.json", "نهج البلاغة") for k in ("khutab", "kutub", "hikam")]
 need += [("search.json", "فهرس البحث")]
 
