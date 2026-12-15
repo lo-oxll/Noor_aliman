@@ -36,11 +36,11 @@
     lib.appendChild(m);
     if (off) lib.appendChild(link('#/about', 'more', 'تنزيل المحتوى للعمل دون إنترنت'));
   }
-  function tibFile(id) { return 'tib/' + Math.ceil(+id / 99) + '/' + id + '.json'; }
+  function tibFile(id) { return 'tib/' + id + '.json'; }
   function diyaFile(id) { return 'diya/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
   function reviewNote(key) {
     if (key === 'diya') return el('p', 'note review', 'تنبيه: نُقل هذا الكتاب من نسخة مصوّرة بالتعرف الآلي على الحروف (OCR)، وبلا تشكيل، ومعه تصحيح آلي للأخطاء؛ فقد توجد أخطاء إملائية أو كلمات مغلوطة أو تقطيع في الفقرات. لا تعتمد عليه في القراءة المتعبَّد بها، وقابله بالنسخة المطبوعة أو بمصدر موثوق (ويُشار إلى أرقام صفحات الطبعة المطبوعة تحت عنوان كل فصل).');
-    if (key === 'tib') return el('p', 'note review', 'تنبيه: هذه المقاطع جُمعت من ستة كتب، خمسةٌ منها نُقلت من نسخ مصوّرة بالتعرف الآلي (OCR) وبلا مراجعة بشرية، فقد توجد أخطاء إملائية أو تقطيع. هي مادة تاريخية وروائية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج، وارجع للكتاب الأصلي عبر اسم الكتاب ورقم الصفحة بجانب كل مقطع.');
+    if (key === 'tib') return el('p', 'note review', 'تنبيه: هذه الوصفات مستخرجة آلياً من ستة كتب في الطب (خمسةٌ منها نُقلت بالتعرف الآلي OCR بلا مراجعة بشرية)، وقد حُذفت الكميات غير المقروءة. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج، وارجع للكتاب الأصلي عبر المصدر المذكور تحت كل وصفة.');
     return el('p', 'note review', 'تنبيه: هذا النص مأخوذ آلياً من مصادر رقمية ولم يُراجَع لغوياً مراجعة بشرية كاملة؛ قد توجد أخطاء إملائية أو تقطيع في بعض المواضع. قابله بنسخة مطبوعة موثوقة عند الحاجة.');
   }
   var backBtn = document.getElementById('backBtn');
@@ -470,7 +470,7 @@
     return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; }), load('tib/index.json').catch(function () { return []; })]).then(function (r) {
       var urls = ['duas/index.json', 'ghurar/index.json', 'mafatih/index.json', 'quran/index.json'];
       if (r[3].length) { urls.push('diya/index.json'); r[3].forEach(function (x) { urls.push(diyaFile(x.id)); }); }
-      if (r[4].length) { urls.push('tib/index.json'); urls.push('tib/foods.json'); r[4].forEach(function (x) { urls.push(tibFile(x.id)); }); }
+      if (r[4].length) { urls.push('tib/index.json'); r[4].forEach(function (x) { urls.push(tibFile(x.id)); }); }
       for (var qn = 1; qn <= 114; qn++) urls.push('quran/' + qn + '.json');
       r[0].forEach(function (x) { urls.push(duaUrl(x)); });
       r[1].forEach(function (x) { urls.push('ghurar/' + x.id + '.json'); });
@@ -1077,7 +1077,7 @@
   /* الملفات: <dir>/index.json = [{id,t,g?}] و <dir>/<id>.json = {t, p:["فقرة", ...]} */
   var BOOKS = {
     diya: { dir: 'diya', t: 'ضياء الصالحين', note: 'ضياء الصالحين للحاج محمد صالح الجوهرجي: الأدعية والأعمال والزيارات بحسب أيام الأسبوع والشهور. النص آلي من نسخة مصوّرة وبلا تشكيل (أرقام الصفحات تحت كل عنوان).' },
-    tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'ما ورد في الطب والعلاج عن النبي والزهراء والأئمة الاثني عشر (عليهم السلام).' }
+    tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'وصفات علاجية (المكونات والطريقة) مرتبة بحسب المرض، مستخرجة من كتب الطب النبوي وطب الإمامين الرضا والكاظم (ع).' }
   };
   function bookHome(key) {
     var B = BOOKS[key];
@@ -1085,7 +1085,6 @@
       clear();
       lib.appendChild(topbar('#/', 'الرئيسية', B.t));
       lib.appendChild(el('p', 'note', B.note));
-      if (key === 'tib') lib.appendChild(link('#/tib/foods', 'more', 'الأمراض وما ورد من أغذيتها (جدول سريع)'));
       if (!idx.length) { lib.appendChild(el('p', 'msg', 'لم تُضَف نصوص هذا الكتاب إلى الموقع بعد.')); return; }
       var last = null, holder = el('div');
       var items = idx.map(function (x) { return { href: '#/' + key + '/' + x.id, title: x.t, sub: x.g }; });
@@ -1103,7 +1102,7 @@
       lib.appendChild(el('h2', 'rtitle', d.t));
       lib.appendChild(favBtn(title));
       lib.appendChild(fontTools());
-      var body = el('article', 'reader');
+      var body = el('article', key === 'tib' ? 'reader pre' : 'reader');
       d.p.forEach(function (p) { body.appendChild(el('p', null, T(p))); });
       lib.appendChild(body);
       lib.appendChild(reviewNote(key));
@@ -1111,23 +1110,6 @@
       if (i > 0) nav.appendChild(link('#/' + key + '/' + idx[i - 1].id, 'pg', '‹ السابق'));
       if (i < idx.length - 1) nav.appendChild(link('#/' + key + '/' + idx[i + 1].id, 'pg', 'التالي ›'));
       lib.appendChild(nav);
-      afterRender(title);
-    }).catch(fail);
-  }
-
-
-  /* ---------- طب المعصومين: الأمراض وأغذيتها (tib/foods.json = [{disease, foods:[...]}]) ---------- */
-  function foodsView() {
-    load('tib/foods.json').then(function (d) {
-      var title = 'الأمراض وأغذيتها'; clear();
-      lib.appendChild(topbar('#/tib', 'طب المعصومين', title));
-      lib.appendChild(el('p', 'note', 'جدول مختصر: المرض وما ورد من أغذية أو مأكولات في علاجه أو الوقاية منه. ابحث باسم المرض أو الغذاء.'));
-      var holder = el('div');
-      var items = d.map(function (x) { return { href: '#/tib/foods', title: x.disease, sub: x.foods.join(' · ') }; });
-      var f = listView(items, holder);
-      lib.appendChild(searchBox('ابحث عن مرض أو غذاء…', f)); lib.appendChild(holder);
-      items.forEach(function (it) { it.node.addEventListener('click', function (e) { e.preventDefault(); }); });
-      lib.appendChild(reviewNote('tib'));
       afterRender(title);
     }).catch(fail);
   }
@@ -1152,7 +1134,6 @@
     else if (s === 'search') searchView(h[1] ? decodeURIComponent(h[1]) : '');
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
-    else if (s === 'tib' && h[1] === 'foods') foodsView();
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }
