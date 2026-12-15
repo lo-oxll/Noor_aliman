@@ -40,6 +40,7 @@
   function diyaFile(id) { return 'diya/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
   function reviewNote(key) {
     if (key === 'diya') return el('p', 'note review', 'تنبيه: نُقل هذا الكتاب من نسخة مصوّرة بالتعرف الآلي على الحروف (OCR)، وبلا تشكيل، ومعه تصحيح آلي للأخطاء؛ فقد توجد أخطاء إملائية أو كلمات مغلوطة أو تقطيع في الفقرات. لا تعتمد عليه في القراءة المتعبَّد بها، وقابله بالنسخة المطبوعة أو بمصدر موثوق (ويُشار إلى أرقام صفحات الطبعة المطبوعة تحت عنوان كل فصل).');
+    if (key === 'foods') return el('p', 'note review', 'تنبيه: هذه قوائم أغذية تراثية مرتبة بحسب المرض، جُمعت آلياً من كتب الطب ولم تُراجَع مراجعة بشرية كاملة. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج أو تغيير في غذائك، خاصةً مع الأمراض المزمنة والحمل والأدوية.');
     if (key === 'tib') return el('p', 'note review', 'تنبيه: هذه الوصفات مستخرجة آلياً من ستة كتب في الطب (خمسةٌ منها نُقلت بالتعرف الآلي OCR بلا مراجعة بشرية)، وقد حُذفت الكميات غير المقروءة. الأوزان القديمة تقريبية: الدرهم ≈ ٣ غرام، المثقال ≈ ٤٫٢٥ غرام، الأوقية ≈ ٣٠ غرام (أو مل)، الرطل ≈ ٣٦٠–٤٠٠ غرام. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج، وارجع للكتاب الأصلي عبر المصدر المذكور تحت كل وصفة.');
     return el('p', 'note review', 'تنبيه: هذا النص مأخوذ آلياً من مصادر رقمية ولم يُراجَع لغوياً مراجعة بشرية كاملة؛ قد توجد أخطاء إملائية أو تقطيع في بعض المواضع. قابله بنسخة مطبوعة موثوقة عند الحاجة.');
   }
@@ -1088,6 +1089,7 @@
       if (!idx.length) { lib.appendChild(el('p', 'msg', 'لم تُضَف نصوص هذا الكتاب إلى الموقع بعد.')); return; }
       var last = null, holder = el('div');
       var items = idx.map(function (x) { return { href: '#/' + key + '/' + x.id, title: x.t, sub: x.g }; });
+      if (key === 'tib') items.unshift({ href: '#/tib/foods', title: 'الأغذية النافعة حسب المرض', sub: 'قوائم مختصرة' });
       var f = listView(items, holder);
       lib.appendChild(searchBox('ابحث في العناوين…', f)); lib.appendChild(holder);
     }).catch(fail);
@@ -1114,6 +1116,37 @@
     }).catch(fail);
   }
 
+  function foodsView() {
+    load('tib/foods.json').then(function (rows) {
+      if (!Array.isArray(rows) || !rows.length) return fail();
+      var title = BOOKS.tib.t + ' — الأغذية النافعة حسب المرض'; clear();
+      lib.appendChild(topbar('#/tib', BOOKS.tib.t, ''));
+      lib.appendChild(el('h2', 'rtitle', 'الأغذية النافعة حسب المرض'));
+      lib.appendChild(favBtn(title));
+      lib.appendChild(fontTools());
+      var secs = [];
+      var find = searchBox('ابحث عن مرض أو غذاء…', function (q) {
+        var n = 0;
+        secs.forEach(function (x) { var ok = !q || x.k.indexOf(q) > -1; x.n.hidden = !ok; if (ok) n++; });
+        empty.hidden = n > 0;
+      });
+      lib.appendChild(find);
+      var body = el('article', 'reader');
+      rows.forEach(function (r) {
+        if (!r || !r.disease || !Array.isArray(r.foods)) return;
+        var sec = el('section');
+        sec.appendChild(el('h3', null, T(r.disease)));
+        sec.appendChild(el('p', null, T(r.foods.join('، '))));
+        body.appendChild(sec);
+        secs.push({ n: sec, k: norm(r.disease + ' ' + r.foods.join(' ')) });
+      });
+      var empty = el('p', 'msg', 'لا نتائج.'); empty.hidden = true;
+      lib.appendChild(body); lib.appendChild(empty);
+      lib.appendChild(reviewNote('foods'));
+      afterRender(title);
+    }).catch(fail);
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
     stopAuto(); tfClose();
@@ -1134,6 +1167,7 @@
     else if (s === 'search') searchView(h[1] ? decodeURIComponent(h[1]) : '');
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
+    else if (s === 'tib' && h[1] === 'foods') foodsView();
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }
