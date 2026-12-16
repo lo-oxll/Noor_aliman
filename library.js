@@ -616,6 +616,18 @@
     hsel.value = String(window.__hshift || 0);
     hsel.addEventListener('change', function () { try { localStorage.setItem('hs', hsel.value); } catch (e) {} location.reload(); });
     lib.appendChild(hsel);
+
+    lib.appendChild(el('h3', 'grp', 'بطاقات الصفحة الرئيسية'));
+    lib.appendChild(el('p', 'note', 'اختر ما يظهر في قسم «اليوم». يُحفظ اختيارك على جهازك فقط.'));
+    [['loc', 'الموقع ومواقيت الصلاة والزيارات القريبة'], ['sabah', 'دعاء الصباح'], ['occ', 'أدعية المناسبات'], ['week', 'دعاء اليوم وزيارته (يوم الأسبوع)'], ['juz', 'ورد القرآن اليوم']].forEach(function (o) {
+      var lab = el('label', 'setchk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !(sget('hide', {}) || {})[o[0]];
+      cb.addEventListener('change', function () {
+        var h = sget('hide', {}) || {};
+        if (cb.checked) delete h[o[0]]; else h[o[0]] = 1;
+        sset('hide', h);
+      });
+      lab.appendChild(cb); lab.appendChild(el('span', null, o[1])); lib.appendChild(lab);
+    });
   }
 
   /* ---------- توقع الأهلة ---------- */
@@ -753,13 +765,13 @@
     dayOff = dayOff || 0;
     var loc = sget('loc', null), ci = sget('city', 0);
     var site;
-    if (loc && ci === -1) site = { name: loc.name, lat: loc.lat, lon: loc.lon, tz: loc.tz };
+    if (loc && ci === -1) site = { name: nearestName(loc.lat, loc.lon), lat: loc.lat, lon: loc.lon, tz: loc.tz };
     else { var c = CITIES[ci] || CITIES[0]; site = { name: c[0], lat: c[1], lon: c[2], tz: c[3] }; }
     clear();
     lib.appendChild(topbar('#/', 'الرئيسية', 'مواقيت الصلاة'));
     var sel = el('select', 'yearsel'); sel.setAttribute('aria-label', 'المدينة');
     CITIES.forEach(function (c, i) { var o = el('option', null, c[0]); o.value = i; if (i === ci) o.selected = true; sel.appendChild(o); });
-    if (loc) { var o2 = el('option', null, 'موقعي: ' + loc.name); o2.value = -1; if (ci === -1) o2.selected = true; sel.appendChild(o2); }
+    if (loc) { var o2 = el('option', null, 'موقعي: ' + nearestName(loc.lat, loc.lon)); o2.value = -1; if (ci === -1) o2.selected = true; sel.appendChild(o2); }
     sel.addEventListener('change', function () { sset('city', parseInt(sel.value, 10)); prayerView(0); });
     lib.appendChild(sel);
     if (navigator.geolocation) {
@@ -1148,7 +1160,7 @@
   }
 
   /* ---------- أجزاء القرآن (جزء لكل يوم) ---------- */
-  var PL = window.__plan || { SHRINES: [], JUZ: [], WEEK: [], NIGHTWEEK: {}, EVENTS: [], RAGHAIB: null };
+  var PL = window.__plan || { SHRINES: [], JUZ: [], WEEK: [], NIGHTWEEK: {}, EVENTS: [], RAGHAIB: null, GOVS: [] };
   var JUZ = PL.JUZ, DAYMS = 86400000;
   function quranTabs(cur) {
     var t = el('div', 'tabs');
@@ -1225,8 +1237,8 @@
   }
   function nearestName(lat, lon) {
     var best = null, bd = 1e12;
-    CITIES.forEach(function (c) { var d = distM(lat, lon, c[1], c[2]); if (d < bd) { bd = d; best = c; } });
-    return best && bd <= 40000 ? best[0] : lat.toFixed(2) + '، ' + lon.toFixed(2);
+    PL.GOVS.forEach(function (g) { var d = distM(lat, lon, g[1], g[2]); if (d < bd) { bd = d; best = g; } });
+    return best && bd <= 120000 ? best[0] : lat.toFixed(2) + '، ' + lon.toFixed(2);
   }
   function saveLoc(p, keepCity) {
     var tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
@@ -1238,7 +1250,7 @@
   /* الموقع المعتمد: موقع الجهاز إن اختاره المستخدم (city = -1) وإلا المدينة المحفوظة */
   function currentSite() {
     var loc = sget('loc', null), ci = sget('city', 0);
-    if (loc && ci === -1) return { name: loc.name, lat: loc.lat, lon: loc.lon, tz: loc.tz, gps: true, acc: loc.acc || 0 };
+    if (loc && ci === -1) return { name: nearestName(loc.lat, loc.lon), lat: loc.lat, lon: loc.lon, tz: loc.tz, gps: true, acc: loc.acc || 0 };
     var c = CITIES[ci] || CITIES[0];
     return { name: c[0], lat: c[1], lon: c[2], tz: c[3], gps: false, acc: 0 };
   }
@@ -1341,15 +1353,20 @@
     if (site.acc > 1000) c.appendChild(el('p', 'tnote', 'دقة الموقع ضعيفة (± ' + arNum(site.acc) + ' م)؛ فعّل «الموقع الدقيق» في الجهاز لنتيجة أصح.'));
     return c;
   }
+  function fcard(label, sub) {
+    var d = el('details', 'tcard tfold'), sm = el('summary');
+    sm.appendChild(el('span', 'fl', label)); sm.appendChild(el('span', 'fs', sub));
+    d.appendChild(sm);
+    return d;
+  }
   function weekCard(base) {
-    var w = PL.WEEK[new Date(base).getUTCDay()], c = tcard('يوم ' + w.n + ' — ' + w.who);
+    var w = PL.WEEK[new Date(base).getUTCDay()], c = fcard('دعاء اليوم وزيارته', 'يوم ' + w.n + ' — ' + w.who);
     tlinks(c, [w.s].concat(w.z, w.x || []));
     tlinks(c, [['دعوات أيام الأسبوع وزياراتها (مفاتيح الجنان)', '#/mafatih/2/8']]);
     return c;
   }
   function juzCard() {
-    var tj = todayJuz(), c = tcard('ورد القرآن اليوم — اليوم ' + arNum(window.__today.h.day) + ' من الشهر');
-    c.appendChild(el('p', 'tt', 'الجزء ' + arNum(tj.n) + (tj.extra ? ' والجزء ' + arNum(tj.extra) : '')));
+    var tj = todayJuz(), c = fcard('ورد القرآن اليوم', 'الجزء ' + arNum(tj.n) + (tj.extra ? ' والجزء ' + arNum(tj.extra) : '') + ' — اليوم ' + arNum(window.__today.h.day) + ' من الشهر');
     var ls = [['اقرأ الجزء ' + arNum(tj.n), '#/quran/juz/' + tj.n]];
     if (tj.extra) ls.push(['اقرأ الجزء ' + arNum(tj.extra), '#/quran/juz/' + tj.extra]);
     ls.push(['كل الأجزاء', '#/quran/juz']);
@@ -1362,24 +1379,26 @@
     box.textContent = '';
     var site = currentSite(), now = Date.now(), base = ymdIn(site.tz, now);
     var info = { now: now, base: base, P: Hilal.prayerTimes(base, { lat: site.lat, lon: site.lon }) };
-    box.hidden = false; box.appendChild(el('h2', null, 'اليوم'));
-    var geo = sget('geo', null);
-    box.appendChild(site.gps ? prayerCard(site, info) : permCard(geo === 'denied'));
+    var hide = sget('hide', {}) || {}, geo = sget('geo', null), shown = 0;
+    box.appendChild(el('h2', null, 'اليوم'));
+    function put(c) { box.appendChild(c); shown++; }
     var slot = el('div'); box.appendChild(slot);
-    if (site.gps) load('duas/index.json').then(function (idx) { var c = nearbyCard(site, idx); if (c) slot.appendChild(c); }).catch(function () {});
-    if (info.P.fajr && now >= info.P.fajr && minsIn(site.tz, now) < 600) {
+    if (!hide.loc) { slot.appendChild(site.gps ? prayerCard(site, info) : permCard(geo === 'denied')); shown++; }
+    if (!hide.loc && site.gps) load('duas/index.json').then(function (idx) { var c = nearbyCard(site, idx); if (c) slot.appendChild(c); }).catch(function () {});
+    if (!hide.sabah && info.P.fajr && now >= info.P.fajr && minsIn(site.tz, now) < 600) {
       var sc = tcard('حان وقت دعاء الصباح', 'is-now');
       sc.appendChild(el('p', 'tnote', 'يُقرأ بعد الفجر إلى الساعة العاشرة صباحاً.'));
       tlinks(sc, [['دعاء الصباح', '#/duas/dua-sabah'], ['دعاء العهد', '#/duas/d-ahd']]);
-      box.appendChild(sc);
+      put(sc);
     }
-    occasionItems(info).forEach(function (o) {
+    (hide.occ ? [] : occasionItems(info)).forEach(function (o) {
       var oc = tcard(o.when === 'الليلة' ? 'مناسبة هذه الليلة' : 'مناسبة اليوم', 'is-now');
       oc.appendChild(el('p', 'tt', o.t));
-      tlinks(oc, o.l); box.appendChild(oc);
+      tlinks(oc, o.l); put(oc);
     });
-    box.appendChild(weekCard(base));
-    box.appendChild(juzCard());
+    if (!hide.week) put(weekCard(base));
+    if (!hide.juz) put(juzCard());
+    box.hidden = !shown;
     /* تحديث الموقع بصمت إن كان الإذن ممنوحاً مسبقاً (لا يظهر أي طلب جديد للمستخدم) */
     if (!noRefresh && site.gps && !geoBusy && navigator.geolocation && navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: 'geolocation' }).then(function (st) {

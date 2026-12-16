@@ -284,3 +284,15 @@ body.reading .libbar,body.reading .rtitle,body.reading .back{color:#d9b866}
 .ptmini div.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .ptmini small{display:block;font-size:.75rem;opacity:.85}
 .ptmini b{font-variant-numeric:tabular-nums;font-size:1rem}
+
+/* بطاقات قابلة للطيّ + خيارات الإعدادات */
+.tfold>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:44px;justify-content:center;position:relative;padding-inline-end:26px;border-radius:8px}
+.tfold>summary::-webkit-details-marker{display:none}
+.tfold>summary::after{content:"";position:absolute;inset-inline-end:4px;top:50%;width:8px;height:8px;margin-top:-6px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+.tfold[open]>summary::after{transform:rotate(-135deg);margin-top:-2px}
+.tfold>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tfold .fl{font-size:.8rem;color:var(--gold-text);font-weight:700}
+.tfold .fs{font-weight:700;line-height:1.6}
+.setchk{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 2px;cursor:pointer}
+.setchk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+
