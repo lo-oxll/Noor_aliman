@@ -1373,17 +1373,24 @@
     tlinks(c, ls);
     return c;
   }
+  function safe0(fn) { try { return fn(); } catch (e) { return null; } }
   function renderToday(noRefresh) {
     var box = document.getElementById('today');
-    if (!box) return;
+    if (!box) {
+      var anchor = document.getElementById('resume') || document.querySelector('.sections');
+      if (!anchor || !anchor.parentNode) return;
+      box = document.createElement('section'); box.id = 'today'; box.hidden = true;
+      anchor.parentNode.insertBefore(box, anchor);
+    }
     box.textContent = '';
     var site = currentSite(), now = Date.now(), base = ymdIn(site.tz, now);
-    var info = { now: now, base: base, P: Hilal.prayerTimes(base, { lat: site.lat, lon: site.lon }) };
+    var info = { now: now, base: base, P: safe0(function () { return Hilal.prayerTimes(base, { lat: site.lat, lon: site.lon }); }) || {} };
     var hide = sget('hide', {}) || {}, geo = sget('geo', null), shown = 0;
     box.appendChild(el('h2', null, 'اليوم'));
-    function put(c) { box.appendChild(c); shown++; }
+    function put(c) { if (c) { box.appendChild(c); shown++; } }
+    function safe(fn) { try { return fn(); } catch (e) { return null; } }
     var slot = el('div'); box.appendChild(slot);
-    if (!hide.loc) { slot.appendChild(site.gps ? prayerCard(site, info) : permCard(geo === 'denied')); shown++; }
+    if (!hide.loc) { var lc = safe(function () { return site.gps ? prayerCard(site, info) : permCard(geo === 'denied'); }); if (lc) { slot.appendChild(lc); shown++; } }
     if (!hide.loc && site.gps) load('duas/index.json').then(function (idx) { var c = nearbyCard(site, idx); if (c) slot.appendChild(c); }).catch(function () {});
     if (!hide.sabah && info.P.fajr && now >= info.P.fajr && minsIn(site.tz, now) < 600) {
       var sc = tcard('حان وقت دعاء الصباح', 'is-now');
@@ -1391,13 +1398,13 @@
       tlinks(sc, [['دعاء الصباح', '#/duas/dua-sabah'], ['دعاء العهد', '#/duas/d-ahd']]);
       put(sc);
     }
-    (hide.occ ? [] : occasionItems(info)).forEach(function (o) {
+    (hide.occ ? [] : (safe(function () { return occasionItems(info); }) || [])).forEach(function (o) {
       var oc = tcard(o.when === 'الليلة' ? 'مناسبة هذه الليلة' : 'مناسبة اليوم', 'is-now');
       oc.appendChild(el('p', 'tt', o.t));
       tlinks(oc, o.l); put(oc);
     });
-    if (!hide.week) put(weekCard(base));
-    if (!hide.juz) put(juzCard());
+    if (!hide.week && PL.WEEK.length) put(safe(function () { return weekCard(base); }));
+    if (!hide.juz) put(safe(juzCard));
     box.hidden = !shown;
     /* تحديث الموقع بصمت إن كان الإذن ممنوحاً مسبقاً (لا يظهر أي طلب جديد للمستخدم) */
     if (!noRefresh && site.gps && !geoBusy && navigator.geolocation && navigator.permissions && navigator.permissions.query) {
