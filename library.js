@@ -107,6 +107,7 @@
       f.hidden = false; f.appendChild(el('h2', null, 'المفضلة'));
       l.slice(0, 12).forEach(function (x) { var a2 = link(x.h, 'item'); a2.appendChild(el('span', 't', x.t)); f.appendChild(a2); });
     } else f.hidden = true;
+    renderToday();
   }
 
   /* قراءة ليلية وتمرير تلقائي */
@@ -220,8 +221,8 @@
   function duaIndex(kind) {
     load('duas/index.json').then(function (idx) {
       clear();
-      var isZ = kind === 'ziyarat';
-      lib.appendChild(topbar('#/', 'الرئيسية', isZ ? 'الزيارات' : 'الأدعية'));
+      var isZ = kind === 'ziyarat', isS = kind === 'sahifa';
+      lib.appendChild(topbar('#/', 'الرئيسية', isZ ? 'الزيارات' : isS ? 'الصحيفة السجادية' : 'الأدعية'));
       var box = el('div');
       var filters = [];
       var none = el('p', 'msg', 'لا نتائج.'); none.hidden = true;
@@ -252,9 +253,8 @@
         });
         addGroup('زيارات أخرى', idx.filter(function (x) { return x.c === 'z' && !used[x.id]; }).map(toItem));
       } else {
-        [['الأدعية المشهورة', 'd'], ['الصحيفة السجادية', 's']].forEach(function (g) {
-          addGroup(g[0], idx.filter(function (x) { return x.c === g[1]; }).map(toItem));
-        });
+        var gc = isS ? 's' : 'd';
+        addGroup(isS ? 'أدعية الصحيفة السجادية' : 'الأدعية المشهورة', idx.filter(function (x) { return x.c === gc; }).map(toItem));
       }
       if (isZ) lib.appendChild(el('p', 'note', 'زيارات النبي والزهراء والأئمة (ع) وغيرهم؛ نصوص بعضها مأخوذة من المزار الكبير ومصباح المتهجد وتبدأ أحياناً بإسناد الرواية.'));
     }).catch(fail);
@@ -268,7 +268,8 @@
       if (!r) return;
       var meta = r[2];
       clear();
-      lib.appendChild(topbar('#/' + kind, kind === 'ziyarat' ? 'الزيارات' : 'الأدعية', ''));
+      var back = meta.c === 's' ? 'sahifa' : kind;
+      lib.appendChild(topbar('#/' + back, back === 'ziyarat' ? 'الزيارات' : back === 'sahifa' ? 'الصحيفة السجادية' : 'الأدعية', ''));
       lib.appendChild(el('h2', 'rtitle', meta.t));
       if (meta.s) lib.appendChild(el('p', 'subtitle', 'المصدر: ' + meta.s));
       lib.appendChild(favBtn(meta.t));
@@ -673,6 +674,7 @@
       clear();
       lib.appendChild(topbar('#/', 'الرئيسية', 'القرآن الكريم'));
       lib.appendChild(el('p', 'note', 'برواية حفص عن عاصم.'));
+      lib.appendChild(quranTabs(''));
       var holder = el('div');
       var items = idx.map(function (x) { return { href: '#/quran/' + x.n, title: x.n + '. سورة ' + x.t, sub: x.m + ' — ' + x.c + ' آية' }; });
       var f = listView(items, holder);
@@ -765,9 +767,7 @@
       gb.addEventListener('click', function () {
         gb.disabled = true; gb.textContent = 'جارٍ تحديد الموقع…';
         navigator.geolocation.getCurrentPosition(function (p) {
-          var tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
-          sset('loc', { name: p.coords.latitude.toFixed(2) + '، ' + p.coords.longitude.toFixed(2), lat: p.coords.latitude, lon: p.coords.longitude, tz: tz });
-          sset('city', -1); prayerView(0);
+          saveLoc(p); prayerView(0);
         }, function () { gb.disabled = false; gb.textContent = 'تعذّر تحديد الموقع — اختر مدينة من القائمة'; }, { timeout: 10000, maximumAge: 600000 });
       });
       lib.appendChild(gb);
@@ -873,7 +873,7 @@
         if (idx >= jobs.length) return Promise.resolve();
         var j = jobs[idx++], url, p;
         if (j[0] === 'd') p = load(duaUrl(j[1])).then(function (d) {
-          var hit = d.filter(has)[0]; if (hit) add(j[1].c === 'z' ? 'زيارة' : 'دعاء', (j[1].c === 'z' ? '#/ziyarat/' : '#/duas/') + j[1].id, j[1].t, hit);
+          var hit = d.filter(has)[0]; if (hit) add(j[1].c === 'z' ? 'زيارة' : j[1].c === 's' ? 'الصحيفة السجادية' : 'دعاء', (j[1].c === 'z' ? '#/ziyarat/' : j[1].c === 's' ? '#/sahifa/' : '#/duas/') + j[1].id, j[1].t, hit);
         });
         else if (j[0] === 'n') p = load('nahj/' + j[1] + '.json').then(function (d) {
           d.forEach(function (row) {
@@ -1147,6 +1147,255 @@
     }).catch(fail);
   }
 
+  /* ---------- أجزاء القرآن (جزء لكل يوم) ---------- */
+  var PL = window.__plan || { SHRINES: [], JUZ: [], WEEK: [], NIGHTWEEK: {}, EVENTS: [], RAGHAIB: null };
+  var JUZ = PL.JUZ, DAYMS = 86400000;
+  function quranTabs(cur) {
+    var t = el('div', 'tabs');
+    [['', 'السور'], ['juz', 'الأجزاء']].forEach(function (k) { t.appendChild(link(k[0] ? '#/quran/juz' : '#/quran', k[0] === cur ? 'on' : '', k[1])); });
+    return t;
+  }
+  /* جزء اليوم = رقم اليوم الهجري (١–٣٠)؛ وفي آخر يوم من شهر ناقص (٢٩) يُضاف الجزء ٣٠ ليكتمل الختم */
+  function todayJuz() {
+    var t = window.__today, n = Math.min(t.h.day, 30), nx = window.__hijri(t.ts + DAYMS);
+    return { n: n, extra: (t.h.day === 29 && nx.day === 1) ? 30 : 0 };
+  }
+  function juzHome() {
+    load('quran/index.json').then(function (idx) {
+      clear();
+      lib.appendChild(topbar('#/', 'الرئيسية', 'القرآن الكريم'));
+      lib.appendChild(el('p', 'note', 'ثلاثون جزءاً: اقرأ جزءاً كل يوم لتختم القرآن في شهر.'));
+      lib.appendChild(quranTabs('juz'));
+      var tj = todayJuz(), holder = el('div');
+      var items = JUZ.map(function (s, i) {
+        return { href: '#/quran/juz/' + (i + 1), title: 'الجزء ' + arNum(i + 1) + (i + 1 === tj.n || i + 1 === tj.extra ? ' — جزء اليوم' : ''), sub: 'يبدأ من سورة ' + idx[s[0] - 1].t + '، الآية ' + arNum(s[1]) };
+      });
+      listView(items, holder); lib.appendChild(holder);
+    }).catch(fail);
+  }
+  function juzRead(ns) {
+    var n = parseInt(ns, 10);
+    if (!(n >= 1 && n <= 30)) return fail();
+    var a = JUZ[n - 1], b = JUZ[n] || [115, 1];
+    var endS = b[1] === 1 ? b[0] - 1 : b[0], endA = b[1] === 1 ? 0 : b[1] - 1, nums = [];
+    for (var s = a[0]; s <= endS; s++) nums.push(s);
+    Promise.all([load('quran/index.json')].concat(nums.map(function (sn) { return load('quran/' + sn + '.json'); }))).then(function (r) {
+      var idx = r[0], title = 'الجزء ' + arNum(n) + ' — القرآن الكريم';
+      clear();
+      lib.appendChild(topbar('#/quran/juz', 'أجزاء القرآن', ''));
+      lib.appendChild(el('h2', 'rtitle', 'الجزء ' + arNum(n)));
+      lib.appendChild(favBtn(title));
+      lib.appendChild(fontTools(true));
+      var body = el('article', 'reader quran');
+      nums.forEach(function (sn, k) {
+        var m = idx[sn - 1], d = r[k + 1], from = sn === a[0] ? a[1] : 1, to = (sn === endS && endA) ? endA : d.a.length;
+        body.appendChild(el('h3', 'sub', 'سورة ' + m.t));
+        if (from === 1 && sn !== 1 && sn !== 9) body.appendChild(el('p', 'bsm', 'بِسمِ اللَّهِ الرَّحمٰنِ الرَّحيمِ'));
+        var qp = el('p');
+        for (var i = from; i <= to; i++) {
+          var sp = el('span', 'ay', d.a[i - 1] + ' ﴿' + arNum(i) + '﴾' + (d.s.indexOf(i) > -1 ? ' ۩' : ''));
+          sp.setAttribute('role', 'button'); sp.tabIndex = 0; sp.dataset.n = i;
+          sp.setAttribute('aria-label', 'تفسير الآية ' + arNum(i) + ' من سورة ' + m.t);
+          qp.appendChild(sp); qp.appendChild(document.createTextNode(' '));
+        }
+        qp.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('.ay') : null; if (t) tfOpen(m.n, m.t, +t.dataset.n, d.a, t); });
+        qp.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          var t = e.target.closest ? e.target.closest('.ay') : null; if (t) { e.preventDefault(); tfOpen(m.n, m.t, +t.dataset.n, d.a, t); }
+        });
+        body.appendChild(qp);
+      });
+      lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
+      lib.appendChild(body);
+      var nav = el('div', 'pager');
+      if (n > 1) nav.appendChild(link('#/quran/juz/' + (n - 1), 'pg', '‹ الجزء ' + arNum(n - 1)));
+      if (n < 30) nav.appendChild(link('#/quran/juz/' + (n + 1), 'pg', 'الجزء ' + arNum(n + 1) + ' ›'));
+      lib.appendChild(nav);
+      afterRender(title);
+    }).catch(fail);
+  }
+
+  /* ---------- الصفحة الرئيسية الذكية: الموقع والمواقيت والمراقد والأدعية ---------- */
+  var geoBusy = false;
+  function toRad(x) { return x * Math.PI / 180; }
+  function distM(la1, lo1, la2, lo2) {
+    var dl = toRad(la2 - la1), dn = toRad(lo2 - lo1);
+    var x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(toRad(la1)) * Math.cos(toRad(la2)) * Math.sin(dn / 2) * Math.sin(dn / 2);
+    return 2 * 6371000 * Math.asin(Math.sqrt(x));
+  }
+  function nearestName(lat, lon) {
+    var best = null, bd = 1e12;
+    CITIES.forEach(function (c) { var d = distM(lat, lon, c[1], c[2]); if (d < bd) { bd = d; best = c; } });
+    return best && bd <= 40000 ? best[0] : lat.toFixed(2) + '، ' + lon.toFixed(2);
+  }
+  function saveLoc(p, keepCity) {
+    var tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+    var la = p.coords.latitude, lo = p.coords.longitude;
+    sset('loc', { name: nearestName(la, lo), lat: la, lon: lo, tz: tz, acc: Math.round(p.coords.accuracy || 0), ts: Date.now() });
+    if (!keepCity) sset('city', -1);
+    sset('geo', 'on');
+  }
+  /* الموقع المعتمد: موقع الجهاز إن اختاره المستخدم (city = -1) وإلا المدينة المحفوظة */
+  function currentSite() {
+    var loc = sget('loc', null), ci = sget('city', 0);
+    if (loc && ci === -1) return { name: loc.name, lat: loc.lat, lon: loc.lon, tz: loc.tz, gps: true, acc: loc.acc || 0 };
+    var c = CITIES[ci] || CITIES[0];
+    return { name: c[0], lat: c[1], lon: c[2], tz: c[3], gps: false, acc: 0 };
+  }
+  function minsIn(tz, ts) {
+    var p = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ts)).forEach(function (x) { p[x.type] = parseInt(x.value, 10); });
+    return p.hour * 60 + p.minute;
+  }
+  function tcard(label, cls) { var c = el('div', 'tcard' + (cls ? ' ' + cls : '')); c.appendChild(el('h3', null, label)); return c; }
+  function tlinks(c, arr) {
+    var w = el('div', 'tlinks');
+    arr.forEach(function (x) { w.appendChild(link(x[1], 'tl', x[0])); });
+    c.appendChild(w);
+  }
+  function tagsFor(ts) {
+    var h = window.__hijri(ts), nx = window.__hijri(ts + DAYMS), keys = [[h.month, h.day]];
+    if (h.day === 29 && nx.day === 1) keys.push([h.month, 30]);
+    return { h: h, keys: keys, wd: new Date(ts).getUTCDay() };
+  }
+  function eventsFor(tg, kind) {
+    return PL.EVENTS.filter(function (e) {
+      return (e.w === kind || e.w === 'b') && tg.keys.some(function (k) { return (e.m === 0 || e.m === k[0]) && (e.d === 0 || e.d === k[1]); });
+    });
+  }
+  /* مناسبات الليلة واليوم. الليلة = ما بعد المغرب حتى الفجر، وتُنسب لتاريخ اليوم التالي لها */
+  function occasionItems(info) {
+    var out = [], seen = {}, P = info.P, now = info.now, night = null, day = null;
+    function add(when, t, links) {
+      var o = seen[when + t];
+      if (!o) { o = seen[when + t] = { when: when, t: t, l: [], u: {} }; out.push(o); }
+      links.forEach(function (x) { if (!o.u[x[1]]) { o.u[x[1]] = 1; o.l.push(x); } });
+    }
+    if (P.maghrib && now >= P.maghrib) night = info.base + DAYMS;
+    else if (P.fajr && now < P.fajr) night = info.base;
+    if (P.fajr && now >= P.fajr && (!P.maghrib || now < P.maghrib)) day = info.base;
+    if (night !== null) {
+      var tn = tagsFor(night);
+      if (PL.RAGHAIB && tn.wd === 5 && tn.h.month === 7 && tn.h.day <= 7) add('الليلة', PL.RAGHAIB.t, PL.RAGHAIB.l);
+      if (PL.NIGHTWEEK[tn.wd]) add('الليلة', PL.NIGHTWEEK[tn.wd].t, PL.NIGHTWEEK[tn.wd].l);
+      eventsFor(tn, 'n').forEach(function (e) { add('الليلة', e.t, e.l); });
+    }
+    if (day !== null) eventsFor(tagsFor(day), 'd').forEach(function (e) { add('اليوم', e.t, e.l); });
+    return out;
+  }
+  function askLocation(btn) {
+    if (!navigator.geolocation) { btn.textContent = 'المتصفح لا يدعم تحديد الموقع'; btn.disabled = true; return; }
+    btn.disabled = true; btn.textContent = 'جارٍ تحديد الموقع…';
+    navigator.geolocation.getCurrentPosition(function (p) {
+      saveLoc(p); renderToday(true);
+    }, function (err) {
+      if (err && err.code === 1) { sset('geo', 'denied'); renderToday(true); return; }
+      btn.disabled = false; btn.textContent = 'تعذّر تحديد الموقع — أعد المحاولة';
+    }, { timeout: 12000, maximumAge: 300000 });
+  }
+  function permCard(denied) {
+    var c = tcard('الموقع');
+    c.appendChild(el('p', 'tnote', denied
+      ? 'لم يُسمح بالوصول إلى الموقع. يمكنك السماح به من إعدادات المتصفح لهذا الموقع، أو اختيار مدينة يدوياً.'
+      : 'اسمح بالوصول إلى موقعك لتظهر أوقات الصلاة في مكانك، وزيارات المرقد إذا كنت قريباً منه. يُحفظ موقعك على جهازك فقط ولا يُرسَل إلى أي جهة.'));
+    var w = el('div', 'tlinks');
+    if (!denied && navigator.geolocation) {
+      var b = el('button', 'tl pri', 'السماح بالموقع'); b.type = 'button';
+      b.addEventListener('click', function () { askLocation(b); });
+      w.appendChild(b);
+    }
+    w.appendChild(link('#/prayer', 'tl', 'اختيار مدينة'));
+    c.appendChild(w);
+    return c;
+  }
+  function prayerCard(site, info) {
+    var P = info.P, c = tcard('مواقيت الصلاة — ' + site.name);
+    var fT = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { timeZone: site.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    var rows = [['الفجر', P.fajr], ['الشروق', P.sunrise], ['الظهر', P.dhuhr], ['المغرب', P.maghrib]];
+    var next = rows.findIndex(function (r) { return r[1] !== null && r[1] > info.now; });
+    var g = el('div', 'ptmini');
+    rows.forEach(function (r, i) {
+      var d = el('div', i === next ? 'on' : null);
+      d.appendChild(el('small', null, r[0])); d.appendChild(el('b', null, r[1] === null ? '—' : fT.format(new Date(r[1]))));
+      g.appendChild(d);
+    });
+    c.appendChild(g);
+    tlinks(c, [['كل المواقيت والقبلة', '#/prayer']]);
+    return c;
+  }
+  function nearbyCard(site, idx) {
+    if (!site.gps) return null;
+    var near = [];
+    PL.SHRINES.forEach(function (s) { var d = distM(site.lat, site.lon, s.lat, s.lon); if (d <= 1000) near.push({ s: s, d: d }); });
+    if (!near.length) return null;
+    near.sort(function (a, b) { return a.d - b.d; });
+    var byId = {}, used = {}; idx.forEach(function (x) { byId[x.id] = x; });
+    var c = tcard('أنت قريب من مرقد — زيارات مقترحة', 'is-now');
+    near.slice(0, 3).forEach(function (o) {
+      c.appendChild(el('p', 'tt', o.s.n));
+      c.appendChild(el('p', 'tnote', 'على بعد نحو ' + arNum(Math.max(10, Math.round(o.d / 10) * 10)) + ' متراً'));
+      var ls = o.s.z.filter(function (id) { return byId[id] && !used[id]; }).slice(0, 4).map(function (id) { used[id] = 1; return [byId[id].t, '#/ziyarat/' + id]; });
+      if (ls.length) tlinks(c, ls);
+    });
+    tlinks(c, [['كل الزيارات', '#/ziyarat']]);
+    if (site.acc > 1000) c.appendChild(el('p', 'tnote', 'دقة الموقع ضعيفة (± ' + arNum(site.acc) + ' م)؛ فعّل «الموقع الدقيق» في الجهاز لنتيجة أصح.'));
+    return c;
+  }
+  function weekCard(base) {
+    var w = PL.WEEK[new Date(base).getUTCDay()], c = tcard('يوم ' + w.n + ' — ' + w.who);
+    tlinks(c, [w.s].concat(w.z, w.x || []));
+    tlinks(c, [['دعوات أيام الأسبوع وزياراتها (مفاتيح الجنان)', '#/mafatih/2/8']]);
+    return c;
+  }
+  function juzCard() {
+    var tj = todayJuz(), c = tcard('ورد القرآن اليوم — اليوم ' + arNum(window.__today.h.day) + ' من الشهر');
+    c.appendChild(el('p', 'tt', 'الجزء ' + arNum(tj.n) + (tj.extra ? ' والجزء ' + arNum(tj.extra) : '')));
+    var ls = [['اقرأ الجزء ' + arNum(tj.n), '#/quran/juz/' + tj.n]];
+    if (tj.extra) ls.push(['اقرأ الجزء ' + arNum(tj.extra), '#/quran/juz/' + tj.extra]);
+    ls.push(['كل الأجزاء', '#/quran/juz']);
+    tlinks(c, ls);
+    return c;
+  }
+  function renderToday(noRefresh) {
+    var box = document.getElementById('today');
+    if (!box) return;
+    box.textContent = '';
+    var site = currentSite(), now = Date.now(), base = ymdIn(site.tz, now);
+    var info = { now: now, base: base, P: Hilal.prayerTimes(base, { lat: site.lat, lon: site.lon }) };
+    box.hidden = false; box.appendChild(el('h2', null, 'اليوم'));
+    var geo = sget('geo', null);
+    box.appendChild(site.gps ? prayerCard(site, info) : permCard(geo === 'denied'));
+    var slot = el('div'); box.appendChild(slot);
+    if (site.gps) load('duas/index.json').then(function (idx) { var c = nearbyCard(site, idx); if (c) slot.appendChild(c); }).catch(function () {});
+    if (info.P.fajr && now >= info.P.fajr && minsIn(site.tz, now) < 600) {
+      var sc = tcard('حان وقت دعاء الصباح', 'is-now');
+      sc.appendChild(el('p', 'tnote', 'يُقرأ بعد الفجر إلى الساعة العاشرة صباحاً.'));
+      tlinks(sc, [['دعاء الصباح', '#/duas/dua-sabah'], ['دعاء العهد', '#/duas/d-ahd']]);
+      box.appendChild(sc);
+    }
+    occasionItems(info).forEach(function (o) {
+      var oc = tcard(o.when === 'الليلة' ? 'مناسبة هذه الليلة' : 'مناسبة اليوم', 'is-now');
+      oc.appendChild(el('p', 'tt', o.t));
+      tlinks(oc, o.l); box.appendChild(oc);
+    });
+    box.appendChild(weekCard(base));
+    box.appendChild(juzCard());
+    /* تحديث الموقع بصمت إن كان الإذن ممنوحاً مسبقاً (لا يظهر أي طلب جديد للمستخدم) */
+    if (!noRefresh && site.gps && !geoBusy && navigator.geolocation && navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then(function (st) {
+        if (st.state === 'denied') { sset('geo', 'denied'); sset('city', 0); if (!home.hidden) renderToday(true); return; }
+        if (st.state !== 'granted') return;
+        geoBusy = true;
+        navigator.geolocation.getCurrentPosition(function (p) {
+          geoBusy = false;
+          var o = sget('loc', null), moved = !o || distM(o.lat, o.lon, p.coords.latitude, p.coords.longitude) > 150;
+          saveLoc(p, sget('city', 0) !== -1);
+          if (moved && !home.hidden) renderToday(true);
+        }, function () { geoBusy = false; }, { timeout: 8000, maximumAge: 300000 });
+      }).catch(function () {});
+    }
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
     stopAuto(); tfClose();
@@ -1156,11 +1405,11 @@
     home.hidden = true; lib.hidden = false; hs.hidden = true; backBtn.hidden = false; chrome(false); backBtn.href = '#/';
     lib.setAttribute('tabindex', '-1'); try { lib.focus({ preventScroll: true }); } catch (e) {}
     var s = h[0];
-    if (s === 'duas' || s === 'ziyarat') h[1] ? duaRead(s, h[1]) : duaIndex(s);
+    if (s === 'duas' || s === 'ziyarat' || s === 'sahifa') h[1] ? duaRead(s, h[1]) : duaIndex(s);
     else if (s === 'nahj') { if (!h[1]) nahjHome(); else if (!NAHJ[h[1]]) nahjHome(); else h[2] ? nahjRead(h[1], h[2]) : nahjList(h[1]); }
     else if (s === 'ghurar') h[1] ? ghurarBab(h[1]) : ghurarHome();
     else if (s === 'mafatih') h[2] ? mafatihRead(h[1], h[2]) : h[1] ? mafatihSec(h[1]) : mafatihHome();
-    else if (s === 'quran') h[1] ? quranRead(h[1]) : quranHome();
+    else if (s === 'quran') h[1] === 'juz' ? (h[2] ? juzRead(h[2]) : juzHome()) : h[1] ? quranRead(h[1]) : quranHome();
     else if (s === 'about') aboutView();
     else if (s === 'prayer') prayerView(0);
     else if (s === 'events') eventsView();
