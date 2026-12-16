@@ -2,7 +2,7 @@
 import json,re
 out=[]
 for x in json.load(open('duas/index.json',encoding='utf-8')):
-    out.append(['زيارة' if x['c']=='z' else 'دعاء', ('#/ziyarat/' if x['c']=='z' else '#/duas/')+x['id'], x['t'], ''])
+    out.append(['زيارة' if x['c']=='z' else 'الصحيفة السجادية' if x['c']=='s' else 'دعاء', ('#/ziyarat/' if x['c']=='z' else '#/sahifa/' if x['c']=='s' else '#/duas/')+x['id'], x['t'], ''])
 for part,lab in (('khutab','خطبة'),('kutub','كتاب')):
     for n,t,_ in json.load(open(f'nahj/{part}.json',encoding='utf-8')):
         out.append(['نهج البلاغة', f'#/nahj/{part}/{n}', f'{lab} {n}: {t}', ''])
