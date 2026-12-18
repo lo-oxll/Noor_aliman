@@ -39,10 +39,13 @@
   function tibFile(id) { return 'tib/' + id + '.json'; }
   function diyaFile(id) { return 'diya/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
   function biharFile(id) { return 'bihar/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
+  function chunkFile(dir, id) { return dir + '/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
   function reviewNote(key) {
     if (key === 'diya') return el('p', 'note review', 'تنبيه: نُقل هذا الكتاب من نسخة مصوّرة بالتعرف الآلي على الحروف (OCR)، وبلا تشكيل، ومعه تصحيح آلي للأخطاء؛ فقد توجد أخطاء إملائية أو كلمات مغلوطة أو تقطيع في الفقرات. لا تعتمد عليه في القراءة المتعبَّد بها، وقابله بالنسخة المطبوعة أو بمصدر موثوق (ويُشار إلى أرقام صفحات الطبعة المطبوعة تحت عنوان كل فصل).');
     if (key === 'foods') return el('p', 'note review', 'تنبيه: هذه قوائم أغذية تراثية مرتبة بحسب المرض، جُمعت آلياً من كتب الطب ولم تُراجَع مراجعة بشرية كاملة. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج أو تغيير في غذائك، خاصةً مع الأمراض المزمنة والحمل والأدوية.');
     if (key === 'bihar') return el('p', 'note review', 'تنبيه: نص «بحار الأنوار» مأخوذ آلياً من نسخة رقمية (OpenITI عن مكتبة الشيعة) بلا تشكيل ولم يُراجَع بشرياً؛ حُذفت الحواشي وأرقام الإحالة إليها، وقد توجد أخطاء إملائية أو تقطيع في الفقرات، ويشتمل الكتاب على أخبار متفاوتة الدرجة. عناوين الأبواب وترقيمها مستخرجة آلياً وقد تختلف عن الطبعة المطبوعة. قابل ما تنقله بالنسخة المطبوعة أو بمصدر موثوق.');
+    if (HADITH[key]) return el('p', 'note review', 'تنبيه: نص «' + BOOKS[key].t + '» مأخوذ آلياً من نسخة رقمية بلا تشكيل ولم يُراجَع بشرياً؛ حُذفت الحواشي وأرقام الإحالة إليها، وقد توجد أخطاء إملائية أو تقطيع في الفقرات، وترقيم الأحاديث والأبواب قد يختلف عن الطبعة المطبوعة. ورود الحديث في الكتاب لا يعني صحته؛ فللعلماء في أسانيده ومتونه نظر، فارجع للمختصين وقابل بالنسخة المطبوعة قبل النقل أو العمل.');
+    if (key === 'ahlam') return el('p', 'note review', 'تنبيه: تعبير الرؤيا اجتهاد ورموز تراثية، وليس حكماً شرعياً ولا علماً بالغيب، ولا يُبنى عليه قرار في الصحة أو المال أو الزواج أو غيرها. الرؤيا الصالحة بشرى، وما كان من الشيطان أو حديث النفس فلا يُلتفت إليه. النص مأخوذ من مصادر رقمية ولم يُراجَع بشرياً، فقابله بالمصدر المطبوع.');
     if (key === 'tib') return el('p', 'note review', 'تنبيه: هذه الوصفات مستخرجة آلياً من ستة كتب في الطب (خمسةٌ منها نُقلت بالتعرف الآلي OCR بلا مراجعة بشرية)، وقد حُذفت الكميات غير المقروءة. الأوزان القديمة تقريبية: الدرهم ≈ ٣ غرام، المثقال ≈ ٤٫٢٥ غرام، الأوقية ≈ ٣٠ غرام (أو مل)، الرطل ≈ ٣٦٠–٤٠٠ غرام. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج، وارجع للكتاب الأصلي عبر المصدر المذكور تحت كل وصفة.');
     return el('p', 'note review', 'تنبيه: هذا النص مأخوذ آلياً من مصادر رقمية ولم يُراجَع لغوياً مراجعة بشرية كاملة؛ قد توجد أخطاء إملائية أو تقطيع في بعض المواضع. قابله بنسخة مطبوعة موثوقة عند الحاجة.');
   }
@@ -471,10 +474,11 @@
 
   /* كل ملفات النصوص المطلوبة للعمل دون إنترنت (الفهارس أولاً) */
   function allUrls() {
-    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; }), load('tib/index.json').catch(function () { return []; })]).then(function (r) {
+    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; }), load('tib/index.json').catch(function () { return []; }), load('ahlam/index.json').catch(function () { return []; })]).then(function (r) {
       var urls = ['duas/index.json', 'ghurar/index.json', 'mafatih/index.json', 'quran/index.json'];
       if (r[3].length) { urls.push('diya/index.json'); r[3].forEach(function (x) { urls.push(diyaFile(x.id)); }); }
       if (r[4].length) { urls.push('tib/index.json'); r[4].forEach(function (x) { urls.push(tibFile(x.id)); }); }
+      if (r[5].length) { urls.push('ahlam/index.json'); r[5].forEach(function (x) { urls.push(chunkFile('ahlam', x.id)); }); }
       for (var qn = 1; qn <= 114; qn++) urls.push('quran/' + qn + '.json');
       r[0].forEach(function (x) { urls.push(duaUrl(x)); });
       r[1].forEach(function (x) { urls.push('ghurar/' + x.id + '.json'); });
@@ -873,8 +877,9 @@
     var out = [], MAX = 80, failed = 0;
     function add(kind, href, title, p) { if (out.length < MAX) out.push({ kind: kind, href: href, title: title, p: p }); }
     function has(p) { return norm(p).indexOf(q) > -1; }
-    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; }), load('tib/index.json').catch(function () { return []; })]).then(function (r) {
+    return Promise.all([load('duas/index.json'), load('ghurar/index.json'), load('mafatih/index.json'), load('diya/index.json').catch(function () { return []; }), load('tib/index.json').catch(function () { return []; }), load('ahlam/index.json').catch(function () { return []; })]).then(function (r) {
       var jobs = [];
+      r[5].forEach(function (x) { jobs.push(['a', x]); });
       r[3].forEach(function (x) { jobs.push(['y', x]); });
       r[4].forEach(function (x) { jobs.push(['t', x]); });
       r[0].forEach(function (x) { jobs.push(['d', x]); });
@@ -897,6 +902,9 @@
         });
         else if (j[0] === 'y') p = load(diyaFile(j[1].id)).then(function (d) {
           var hit = d.p.filter(has)[0]; if (hit) add('ضياء الصالحين', '#/diya/' + j[1].id, d.t, hit);
+        });
+        else if (j[0] === 'a') p = load(chunkFile('ahlam', j[1].id)).then(function (d) {
+          var hit = d.p.filter(has)[0]; if (hit) add('تفسير الأحلام', '#/ahlam/' + j[1].id, d.t, hit);
         });
         else if (j[0] === 't') p = load(tibFile(j[1].id)).then(function (d) {
           var hit = d.p.filter(has)[0]; if (hit) add('طب المعصومين', '#/tib/' + j[1].id, d.t, hit);
@@ -1093,8 +1101,16 @@
   var BOOKS = {
     diya: { dir: 'diya', t: 'ضياء الصالحين', note: 'ضياء الصالحين للحاج محمد صالح الجوهرجي: الأدعية والأعمال والزيارات بحسب أيام الأسبوع والشهور. النص آلي من نسخة مصوّرة وبلا تشكيل (أرقام الصفحات تحت كل عنوان).' },
     bihar: { dir: 'bihar', t: 'بحار الأنوار', note: 'بحار الأنوار الجامعة لدرر أخبار الأئمة الأطهار للعلامة المجلسي (ت ١١١٠ هـ). مرتّب بحسب مجلدات المؤلف (لا مجلدات الطبعة المطبوعة)، وكل باب طويل مقسَّم إلى أجزاء قصيرة لسرعة التحميل. النص بلا تشكيل. هذا القسم غير مشمول بـ«تنزيل المحتوى» ولا بالبحث الشامل في النصوص (حجمه كبير)، ويعمل دون إنترنت للأبواب التي فتحتها سابقاً فقط.' },
+    kafi: { dir: 'kafi', t: 'الكافي', note: 'الكافي لثقة الإسلام أبي جعفر محمد بن يعقوب الكليني (ت نحو ٣٢٩ هـ)، ويحتوي على نحو ١٦٬١٩٩ حديثاً (بحسب ترقيم الطبعة المشهورة). مرتّب بحسب كتب المؤلف وأبوابه، وكل باب طويل مقسَّم إلى أجزاء قصيرة لسرعة التحميل. النص بلا تشكيل. هذا القسم غير مشمول بـ«تنزيل المحتوى» ولا بالبحث الشامل في النصوص (حجمه كبير)، ويعمل دون إنترنت للأبواب التي فتحتها سابقاً فقط.' },
+    tahdhib: { dir: 'tahdhib', t: 'تهذيب الأحكام', note: 'تهذيب الأحكام لشيخ الطائفة أبي جعفر محمد بن الحسن الطوسي (ت ٤٦٠ هـ)، ويحتوي على نحو ١٣٬٩٠٥ أحاديث. مرتّب بحسب كتب الفقه وأبوابها. النص بلا تشكيل. هذا القسم غير مشمول بـ«تنزيل المحتوى» ولا بالبحث الشامل في النصوص (حجمه كبير)، ويعمل دون إنترنت للأبواب التي فتحتها سابقاً فقط.' },
+    istibsar: { dir: 'istibsar', t: 'الاستبصار', note: 'الاستبصار فيما اختلف من الأخبار لشيخ الطائفة الطوسي (ت ٤٦٠ هـ)، ويحتوي على نحو ٥٬٥١١ أحاديث. مرتّب بحسب الأبواب الفقهية. النص بلا تشكيل. هذا القسم غير مشمول بـ«تنزيل المحتوى» ولا بالبحث الشامل في النصوص، ويعمل دون إنترنت للأبواب التي فتحتها سابقاً فقط.' },
+    faqih: { dir: 'faqih', t: 'من لا يحضره الفقيه', note: 'من لا يحضره الفقيه للشيخ الصدوق محمد بن علي بن بابويه (ت ٣٨١ هـ)، ويحتوي على نحو ٥٬٩٩٨ أحاديث. مرتّب بحسب الأبواب الفقهية. النص بلا تشكيل. هذا القسم غير مشمول بـ«تنزيل المحتوى» ولا بالبحث الشامل في النصوص، ويعمل دون إنترنت للأبواب التي فتحتها سابقاً فقط.' },
+    ahlam: { dir: 'ahlam', t: 'تفسير الأحلام', note: 'تعبير الرؤيا وتفسير الأحلام من مصادر شيعية (روايات أهل البيت عليهم السلام وما نقله العلماء عنها). هو تراث ورموز اجتهادية وليس حكماً شرعياً.' },
     tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'وصفات علاجية (المكونات والطريقة) مرتبة بحسب المرض، مستخرجة من كتب الطب النبوي وطب الإمامين الرضا والكاظم (ع).' }
   };
+  /* كتب حديثية كبيرة تُعرض مثل بحار الأنوار: مجموعات (كتب) ← أبواب ← قراءة */
+  var HADITH = { bihar: 1, kafi: 1, tahdhib: 1, istibsar: 1, faqih: 1 };
+  var GROUPED = { bihar: 1, kafi: 1, tahdhib: 1, istibsar: 1, faqih: 1, ahlam: 1 };
   /* بحار الأنوار: قائمة المجلدات ← أبواب المجلد ← القراءة. المجلد = الجزء الأول من g في الفهرس */
   function biharVols(idx) {
     var vols = [], seen = {};
@@ -1105,35 +1121,37 @@
     });
     return vols;
   }
-  function biharHome() {
-    var B = BOOKS.bihar;
-    load('bihar/index.json').then(function (idx) {
+  function biharHome(key) {
+    key = key || 'bihar';
+    var B = BOOKS[key];
+    load(B.dir + '/index.json').then(function (idx) {
       clear();
       lib.appendChild(topbar('#/', 'الرئيسية', B.t));
       lib.appendChild(el('p', 'note', B.note));
+      if (!idx.length) { lib.appendChild(el('p', 'msg', 'لم تُضَف نصوص هذا الكتاب إلى الموقع بعد.')); return; }
       var holder = el('div'), res = el('div'); res.hidden = true;
-      listView(biharVols(idx).map(function (v, k) { return { href: '#/bihar/v/' + (k + 1), title: v.name, sub: v.n + ' مقطعاً' }; }), holder);
+      listView(biharVols(idx).map(function (v, k) { return { href: '#/' + key + '/v/' + (k + 1), title: v.name, sub: v.n + ' مقطعاً' }; }), holder);
       lib.appendChild(searchBox('ابحث في عناوين الأبواب…', function (q) {
         if (q.length < 2) { res.hidden = true; holder.hidden = false; return; }
         holder.hidden = true; res.hidden = false; res.textContent = '';
         var hits = idx.filter(function (x) { return norm(x.t + ' ' + x.g).indexOf(q) > -1; });
         if (!hits.length) { res.appendChild(el('p', 'msg', 'لا نتائج.')); return; }
-        listView(hits.slice(0, 80).map(function (x) { return { href: '#/bihar/' + x.id, title: x.t, sub: x.g }; }), res);
+        listView(hits.slice(0, 80).map(function (x) { return { href: '#/' + key + '/' + x.id, title: x.t, sub: x.g }; }), res);
         if (hits.length > 80) res.appendChild(el('p', 'note', 'عُرضت أول ٨٠ نتيجة من ' + hits.length + '؛ ضيّق البحث.'));
       }));
       lib.appendChild(holder); lib.appendChild(res);
     }).catch(fail);
   }
-  function biharVol(n) {
-    var B = BOOKS.bihar;
-    load('bihar/index.json').then(function (idx) {
+  function biharVol(key, n) {
+    var B = BOOKS[key];
+    load(B.dir + '/index.json').then(function (idx) {
       var vols = biharVols(idx), v = vols[+n - 1];
-      if (!v) return biharHome();
+      if (!v) return biharHome(key);
       clear();
-      lib.appendChild(topbar('#/bihar', B.t, v.name));
+      lib.appendChild(topbar('#/' + key, B.t, v.name));
       var holder = el('div');
       var f = listView(idx.filter(function (x) { return x.g.split(' › ')[0] === v.name; }).map(function (x) {
-        return { href: '#/bihar/' + x.id, title: x.t, sub: x.g.split(' › ').slice(1).join(' › ') };
+        return { href: '#/' + key + '/' + x.id, title: x.t, sub: x.g.split(' › ').slice(1).join(' › ') };
       }), holder);
       lib.appendChild(searchBox('ابحث في عناوين هذا المجلد…', f)); lib.appendChild(holder);
     }).catch(fail);
@@ -1154,13 +1172,13 @@
   }
   function bookRead(key, id) {
     var B = BOOKS[key];
-    Promise.all([load(B.dir + '/index.json'), load(B.dir === 'diya' ? diyaFile(id) : B.dir === 'bihar' ? biharFile(id) : B.dir === 'tib' ? tibFile(id) : B.dir + '/' + id + '.json')]).then(function (r) {
+    Promise.all([load(B.dir + '/index.json'), load(B.dir === 'diya' ? diyaFile(id) : GROUPED[key] ? chunkFile(B.dir, id) : B.dir === 'tib' ? tibFile(id) : B.dir + '/' + id + '.json')]).then(function (r) {
       var idx = r[0], d = r[1], i = idx.findIndex(function (x) { return String(x.id) === id; });
       if (i < 0) return fail();
       var title = B.t + ' — ' + d.t; clear();
-      lib.appendChild(topbar(key === 'bihar' ? '#/bihar/v/' + (biharVols(idx).map(function (v) { return v.name; }).indexOf(idx[i].g.split(' › ')[0]) + 1) : '#/' + key, B.t, ''));
+      lib.appendChild(topbar(GROUPED[key] ? '#/' + key + '/v/' + (biharVols(idx).map(function (v) { return v.name; }).indexOf(idx[i].g.split(' › ')[0]) + 1) : '#/' + key, B.t, ''));
       lib.appendChild(el('h2', 'rtitle', d.t));
-      if (key === 'bihar') lib.appendChild(el('p', 'rs', idx[i].g));
+      if (GROUPED[key]) lib.appendChild(el('p', 'rs', idx[i].g));
       lib.appendChild(favBtn(title));
       lib.appendChild(fontTools());
       var body = el('article', key === 'tib' ? 'reader pre' : 'reader');
@@ -1490,7 +1508,7 @@
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
     else if (s === 'tib' && h[1] === 'foods') foodsView();
-    else if (s === 'bihar') h[1] === 'v' ? biharVol(h[2]) : h[1] ? bookRead('bihar', h[1]) : biharHome();
+    else if (GROUPED[s]) h[1] === 'v' ? biharVol(s, h[2]) : h[1] ? bookRead(s, h[1]) : biharHome(s);
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }

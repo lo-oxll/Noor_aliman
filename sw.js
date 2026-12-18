@@ -4,11 +4,11 @@
    1) الواجهة (SHELL_V): تُخزَّن كلها مسبقاً عند التثبيت وتُخدَم من الذاكرة دون تحديث جزئي،
       فلا تختلط نسخ الملفات. رقم النسخة يتغيّر تلقائياً بتشغيل  python3 tools/bump_sw.py  قبل كل نشر.
    2) المحتوى (CONTENT_V): ملفات JSON للنصوص. لا يُمسح عند تحديث الواجهة، ويُحدَّث في الخلفية. */
-var SHELL_V = 'nooralimaan-shell-71d3de38';
+var SHELL_V = 'nooralimaan-shell-8ad92e34';
 var CONTENT_V = 'nooralimaan-content-v1';
 var SHELL = ['./', 'index.html', 'style.css', 'theme.js', 'app.js', 'library.js', 'plan.js', 'hilal.js', 'occasions.js', 'qrcode.js', 'logo-light.webp', 'logo-dark.webp', 'fonts/UthmanTaha-Naskh.woff2', 'fonts/UthmanTaha-Naskh-Bold.woff2', 'manifest.webmanifest', 'search.json'];
 var OPTIONAL = ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
-var CONTENT_RE = /\/(?:quran|duas|sahifa|ziyarat|ghurar|mafatih|nahj|adab|tafsir|diya|tib|bihar)\/(?:[^\/]+\/)?[^\/]+\.json$/;
+var CONTENT_RE = /\/(?:quran|duas|sahifa|ziyarat|ghurar|mafatih|nahj|adab|tafsir|diya|tib|bihar|kafi|tahdhib|istibsar|faqih|ahlam)\/(?:[^\/]+\/)?[^\/]+\.json$/;
 var LEGACY_RE = /^nooralimaan-v\d+$/;          /* اسم الكاش في النسخ القديمة */
 var MATCH = { ignoreVary: true };
 var FRESH_MS = 6 * 3600 * 1000;               /* لا نعيد فحص الملف من الشبكة إن كان عمره أقل من ٦ ساعات */
