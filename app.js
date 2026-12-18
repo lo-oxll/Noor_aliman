@@ -189,6 +189,34 @@
   function closeQR() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
   document.getElementById('qrClose').addEventListener('click', closeQR);
   dlg.addEventListener('click', function (e) { if (e.target === dlg) closeQR(); });
+  /* ================= تثبيت التطبيق على الشاشة الرئيسية ================= */
+  var instBtn = document.getElementById('instBtn'), instDlg = document.getElementById('instDlg'),
+      instSteps = document.getElementById('instSteps'), instPrompt = null;
+  var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isStandalone && secure) {
+    if (isIOS) instBtn.hidden = false;      /* iOS لا يدعم beforeinstallprompt: نعرض الخطوات يدوياً */
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); instPrompt = e; instBtn.hidden = false; });
+  }
+  window.addEventListener('appinstalled', function () { instPrompt = null; instBtn.hidden = true; });
+  function showInstHelp() {
+    var steps = isIOS
+      ? ['اضغط زر المشاركة في شريط المتصفح.', 'اختر «إضافة إلى الشاشة الرئيسية».', 'اضغط «إضافة».']
+      : ['افتح قائمة المتصفح (⋮ أو ⋯).', 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', 'أكّد التثبيت.'];
+    instSteps.textContent = '';
+    steps.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; instSteps.appendChild(li); });
+    if (instDlg.showModal) instDlg.showModal(); else instDlg.setAttribute('open', '');
+  }
+  instBtn.addEventListener('click', function () {
+    if (!instPrompt) { showInstHelp(); return; }
+    var ev = instPrompt; instPrompt = null;     /* الحدث يُستعمل مرة واحدة */
+    ev.prompt();
+    ev.userChoice.then(function (c) { if (c && c.outcome === 'accepted') instBtn.hidden = true; }).catch(function () {});
+  });
+  function closeInst() { if (instDlg.close) instDlg.close(); else instDlg.removeAttribute('open'); }
+  document.getElementById('instClose').addEventListener('click', closeInst);
+  instDlg.addEventListener('click', function (e) { if (e.target === instDlg) closeInst(); });
+
   /* ================= رابط تخطي إلى المحتوى (لقارئات الشاشة ولوحة المفاتيح) ================= */
   document.getElementById('skipLink').addEventListener('click', function (e) {
     e.preventDefault();
