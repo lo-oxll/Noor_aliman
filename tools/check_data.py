@@ -26,6 +26,7 @@ try:
     mafatih = load("mafatih/index.json")
     diya = load("diya/index.json")
     tib = load("tib/index.json")
+    chunked = {k: load(f"{k}/index.json") for k in ("bihar", "kafi", "tahdhib", "istibsar", "faqih", "ahlam")}
 except Exception as e:  # noqa: BLE001
     sys.exit(f"تعذّرت قراءة أحد الفهارس: {e}")
 
@@ -35,6 +36,8 @@ need += [(f"{DFOLDER.get(x['c'], 'duas')}/{x['id']}.json", f"دعاء/زيارة
 need += [(f"ghurar/{x['id']}.json", f"غرر الحكم: {x.get('title', '')}") for x in ghurar]
 need += [(f"mafatih/{x['id']}.json", f"مفاتيح الجنان: {x.get('t', x.get('title', ''))}") for x in mafatih]
 need += [("diya/index.json", "فهرس")] + [(f"diya/{(int(x['id']) + 99) // 100}/{x['id']}.json", f"ضياء الصالحين: {x.get('t', '')}") for x in diya]
+for _k, _name in (("bihar", "بحار الأنوار"), ("kafi", "الكافي"), ("tahdhib", "تهذيب الأحكام"), ("istibsar", "الاستبصار"), ("faqih", "من لا يحضره الفقيه"), ("ahlam", "تفسير الأحلام")):
+    need += [(f"{_k}/index.json", "فهرس")] + [(f"{_k}/{(int(x['id']) + 99) // 100}/{x['id']}.json", f"{_name}: {x.get('t', '')}") for x in chunked[_k]]
 need += [("tib/index.json", "فهرس")] + [(f"tib/{x['id']}.json", f"طب المعصومين: {x.get('t', '')}") for x in tib]
 need += [("tib/foods.json", "طب المعصومين: الأغذية حسب المرض")]
 need += [(f"nahj/{k}.json", "نهج البلاغة") for k in ("khutab", "kutub", "hikam")]

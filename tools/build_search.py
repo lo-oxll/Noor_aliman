@@ -20,5 +20,19 @@ try:
         out.append(['طب المعصومين', f"#/tib/{x['id']}", x['t'], x.get('g','')])
 except FileNotFoundError:
     pass
+for key, name, desc in (('bihar', 'بحار الأنوار', 'بحار الأنوار للعلامة المجلسي'), ('kafi', 'الكافي', 'الكافي للكليني'),
+                        ('tahdhib', 'تهذيب الأحكام', 'تهذيب الأحكام للطوسي'), ('istibsar', 'الاستبصار', 'الاستبصار للطوسي'),
+                        ('faqih', 'من لا يحضره الفقيه', 'من لا يحضره الفقيه للصدوق'), ('ahlam', 'تفسير الأحلام', 'تفسير الأحلام من مصادر شيعية')):
+    try:  # كتب كبيرة: المجموعات فقط (بحث العناوين التفصيلي داخل القسم نفسه)
+        idx = json.load(open(f'{key}/index.json', encoding='utf-8'))
+    except FileNotFoundError:
+        continue
+    out.append([name, f'#/{key}', desc, ''])
+    seen = []
+    for x in idx:
+        v = x['g'].split(' › ')[0]
+        if v not in seen:
+            seen.append(v)
+            out.append([name, f'#/{key}/v/{len(seen)}', v, name])
 json.dump(out,open('search.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 print(len(out))
