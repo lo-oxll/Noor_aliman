@@ -718,9 +718,9 @@
       if (m.n !== 1 && m.n !== 9) body.appendChild(el('p', 'bsm', 'بِسمِ اللَّهِ الرَّحمٰنِ الرَّحيمِ'));
       var qp = el('p');
       d.a.forEach(function (a, k) {
-        var sp = el('span', 'ay', a + ' ﴿' + arNum(k + 1) + '﴾' + (d.s.indexOf(k + 1) > -1 ? ' ۩' : ''));
-        sp.setAttribute('role', 'button'); sp.tabIndex = 0; sp.dataset.n = k + 1;
-        sp.setAttribute('aria-label', 'تفسير الآية ' + arNum(k + 1));
+        var sp = el('span', TAFSIR_ON ? 'ay' : null, a + ' ﴿' + arNum(k + 1) + '﴾' + (d.s.indexOf(k + 1) > -1 ? ' ۩' : ''));
+        sp.dataset.n = k + 1;
+        if (TAFSIR_ON) { sp.setAttribute('role', 'button'); sp.tabIndex = 0; sp.setAttribute('aria-label', 'تفسير الآية ' + arNum(k + 1)); }
         qp.appendChild(sp); qp.appendChild(document.createTextNode(' '));
       });
       qp.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('.ay') : null; if (t) tfOpen(m.n, m.t, +t.dataset.n, d.a, t); });
@@ -729,7 +729,7 @@
         var t = e.target.closest ? e.target.closest('.ay') : null; if (t) { e.preventDefault(); tfOpen(m.n, m.t, +t.dataset.n, d.a, t); }
       });
       body.appendChild(qp);
-      lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
+      if (TAFSIR_ON) lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
       lib.appendChild(body);
       if (d.s.length) lib.appendChild(el('p', 'note', '۩ موضع سجدة. السجدة الواجبة عند الإمامية في أربع سور: السجدة وفصلت والنجم والعلق.'));
       var nav = el('div', 'pager');
@@ -1054,6 +1054,7 @@
     var o = tf.st && tf.st.opener; if (o && o.focus) { try { o.focus({ preventScroll: true }); } catch (e) {} }
   }
   function tfOpen(sura, name, n, ayat, opener) {
+    if (!TAFSIR_ON) return;
     var t = tfDom();
     t.st = { sura: sura, name: name, n: n, ayat: ayat, book: sget('tfb', 0), books: null, rows: null, opener: opener };
     t.d.hidden = false; document.body.style.overflow = 'hidden';
@@ -1109,6 +1110,10 @@
     tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'وصفات علاجية (المكونات والطريقة) مرتبة بحسب المرض، مستخرجة من كتب الطب النبوي وطب الإمامين الرضا والكاظم (ع).' }
   };
   /* كتب حديثية كبيرة تُعرض مثل بحار الأنوار: مجموعات (كتب) ← أبواب ← قراءة */
+  /* أقسام مخفية مؤقتاً (لم تُضَف نصوصها بعد): احذف اسم القسم من HIDDEN ثم أزل التعليق عن مربعه في index.html ليظهر */
+  var HIDDEN = { kafi: 1, tahdhib: 1, istibsar: 1, faqih: 1, ahlam: 1 };
+  /* تفسير الآيات معطّل مؤقتاً: غيّرها إلى true بعد إضافة كتب التفسير (مجلد tafsir) */
+  var TAFSIR_ON = false;
   var HADITH = { bihar: 1, kafi: 1, tahdhib: 1, istibsar: 1, faqih: 1 };
   var GROUPED = { bihar: 1, kafi: 1, tahdhib: 1, istibsar: 1, faqih: 1, ahlam: 1 };
   /* بحار الأنوار: قائمة المجلدات ← أبواب المجلد ← القراءة. المجلد = الجزء الأول من g في الفهرس */
@@ -1270,9 +1275,9 @@
         if (from === 1 && sn !== 1 && sn !== 9) body.appendChild(el('p', 'bsm', 'بِسمِ اللَّهِ الرَّحمٰنِ الرَّحيمِ'));
         var qp = el('p');
         for (var i = from; i <= to; i++) {
-          var sp = el('span', 'ay', d.a[i - 1] + ' ﴿' + arNum(i) + '﴾' + (d.s.indexOf(i) > -1 ? ' ۩' : ''));
-          sp.setAttribute('role', 'button'); sp.tabIndex = 0; sp.dataset.n = i;
-          sp.setAttribute('aria-label', 'تفسير الآية ' + arNum(i) + ' من سورة ' + m.t);
+          var sp = el('span', TAFSIR_ON ? 'ay' : null, d.a[i - 1] + ' ﴿' + arNum(i) + '﴾' + (d.s.indexOf(i) > -1 ? ' ۩' : ''));
+          sp.dataset.n = i;
+          if (TAFSIR_ON) { sp.setAttribute('role', 'button'); sp.tabIndex = 0; sp.setAttribute('aria-label', 'تفسير الآية ' + arNum(i) + ' من سورة ' + m.t); }
           qp.appendChild(sp); qp.appendChild(document.createTextNode(' '));
         }
         qp.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('.ay') : null; if (t) tfOpen(m.n, m.t, +t.dataset.n, d.a, t); });
@@ -1282,7 +1287,7 @@
         });
         body.appendChild(qp);
       });
-      lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
+      if (TAFSIR_ON) lib.appendChild(el('p', 'note', 'اضغط على أي آية لعرض تفسيرها.'));
       lib.appendChild(body);
       var nav = el('div', 'pager');
       if (n > 1) nav.appendChild(link('#/quran/juz/' + (n - 1), 'pg', '‹ الجزء ' + arNum(n - 1)));
@@ -1508,6 +1513,7 @@
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
     else if (s === 'tib' && h[1] === 'foods') foodsView();
+    else if (HIDDEN[s]) { location.hash = '#/'; }
     else if (GROUPED[s]) h[1] === 'v' ? biharVol(s, h[2]) : h[1] ? bookRead(s, h[1]) : biharHome(s);
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
