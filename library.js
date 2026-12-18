@@ -38,9 +38,11 @@
   }
   function tibFile(id) { return 'tib/' + id + '.json'; }
   function diyaFile(id) { return 'diya/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
+  function biharFile(id) { return 'bihar/' + Math.ceil(+id / 100) + '/' + id + '.json'; }
   function reviewNote(key) {
     if (key === 'diya') return el('p', 'note review', 'تنبيه: نُقل هذا الكتاب من نسخة مصوّرة بالتعرف الآلي على الحروف (OCR)، وبلا تشكيل، ومعه تصحيح آلي للأخطاء؛ فقد توجد أخطاء إملائية أو كلمات مغلوطة أو تقطيع في الفقرات. لا تعتمد عليه في القراءة المتعبَّد بها، وقابله بالنسخة المطبوعة أو بمصدر موثوق (ويُشار إلى أرقام صفحات الطبعة المطبوعة تحت عنوان كل فصل).');
     if (key === 'foods') return el('p', 'note review', 'تنبيه: هذه قوائم أغذية تراثية مرتبة بحسب المرض، جُمعت آلياً من كتب الطب ولم تُراجَع مراجعة بشرية كاملة. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج أو تغيير في غذائك، خاصةً مع الأمراض المزمنة والحمل والأدوية.');
+    if (key === 'bihar') return el('p', 'note review', 'تنبيه: نص «بحار الأنوار» مأخوذ آلياً من نسخة رقمية (OpenITI عن مكتبة الشيعة) بلا تشكيل ولم يُراجَع بشرياً؛ حُذفت الحواشي وأرقام الإحالة إليها، وقد توجد أخطاء إملائية أو تقطيع في الفقرات، ويشتمل الكتاب على أخبار متفاوتة الدرجة. عناوين الأبواب وترقيمها مستخرجة آلياً وقد تختلف عن الطبعة المطبوعة. قابل ما تنقله بالنسخة المطبوعة أو بمصدر موثوق.');
     if (key === 'tib') return el('p', 'note review', 'تنبيه: هذه الوصفات مستخرجة آلياً من ستة كتب في الطب (خمسةٌ منها نُقلت بالتعرف الآلي OCR بلا مراجعة بشرية)، وقد حُذفت الكميات غير المقروءة. الأوزان القديمة تقريبية: الدرهم ≈ ٣ غرام، المثقال ≈ ٤٫٢٥ غرام، الأوقية ≈ ٣٠ غرام (أو مل)، الرطل ≈ ٣٦٠–٤٠٠ غرام. هي مادة تراثية وليست وصفة طبية؛ استشر الطبيب قبل أي علاج، وارجع للكتاب الأصلي عبر المصدر المذكور تحت كل وصفة.');
     return el('p', 'note review', 'تنبيه: هذا النص مأخوذ آلياً من مصادر رقمية ولم يُراجَع لغوياً مراجعة بشرية كاملة؛ قد توجد أخطاء إملائية أو تقطيع في بعض المواضع. قابله بنسخة مطبوعة موثوقة عند الحاجة.');
   }
@@ -1090,8 +1092,52 @@
   /* الملفات: <dir>/index.json = [{id,t,g?}] و <dir>/<id>.json = {t, p:["فقرة", ...]} */
   var BOOKS = {
     diya: { dir: 'diya', t: 'ضياء الصالحين', note: 'ضياء الصالحين للحاج محمد صالح الجوهرجي: الأدعية والأعمال والزيارات بحسب أيام الأسبوع والشهور. النص آلي من نسخة مصوّرة وبلا تشكيل (أرقام الصفحات تحت كل عنوان).' },
+    bihar: { dir: 'bihar', t: 'بحار الأنوار', note: 'بحار الأنوار الجامعة لدرر أخبار الأئمة الأطهار للعلامة المجلسي (ت ١١١٠ هـ). مرتّب بحسب مجلدات المؤلف (لا مجلدات الطبعة المطبوعة)، وكل باب طويل مقسَّم إلى أجزاء قصيرة لسرعة التحميل. النص بلا تشكيل. هذا القسم غير مشمول بـ«تنزيل المحتوى» ولا بالبحث الشامل في النصوص (حجمه كبير)، ويعمل دون إنترنت للأبواب التي فتحتها سابقاً فقط.' },
     tib: { dir: 'tib', t: 'طب المعصومين (ع)', note: 'وصفات علاجية (المكونات والطريقة) مرتبة بحسب المرض، مستخرجة من كتب الطب النبوي وطب الإمامين الرضا والكاظم (ع).' }
   };
+  /* بحار الأنوار: قائمة المجلدات ← أبواب المجلد ← القراءة. المجلد = الجزء الأول من g في الفهرس */
+  function biharVols(idx) {
+    var vols = [], seen = {};
+    idx.forEach(function (x) {
+      var v = x.g.split(' › ')[0];
+      if (!seen[v]) { seen[v] = { name: v, n: 0 }; vols.push(seen[v]); }
+      seen[v].n++;
+    });
+    return vols;
+  }
+  function biharHome() {
+    var B = BOOKS.bihar;
+    load('bihar/index.json').then(function (idx) {
+      clear();
+      lib.appendChild(topbar('#/', 'الرئيسية', B.t));
+      lib.appendChild(el('p', 'note', B.note));
+      var holder = el('div'), res = el('div'); res.hidden = true;
+      listView(biharVols(idx).map(function (v, k) { return { href: '#/bihar/v/' + (k + 1), title: v.name, sub: v.n + ' مقطعاً' }; }), holder);
+      lib.appendChild(searchBox('ابحث في عناوين الأبواب…', function (q) {
+        if (q.length < 2) { res.hidden = true; holder.hidden = false; return; }
+        holder.hidden = true; res.hidden = false; res.textContent = '';
+        var hits = idx.filter(function (x) { return norm(x.t + ' ' + x.g).indexOf(q) > -1; });
+        if (!hits.length) { res.appendChild(el('p', 'msg', 'لا نتائج.')); return; }
+        listView(hits.slice(0, 80).map(function (x) { return { href: '#/bihar/' + x.id, title: x.t, sub: x.g }; }), res);
+        if (hits.length > 80) res.appendChild(el('p', 'note', 'عُرضت أول ٨٠ نتيجة من ' + hits.length + '؛ ضيّق البحث.'));
+      }));
+      lib.appendChild(holder); lib.appendChild(res);
+    }).catch(fail);
+  }
+  function biharVol(n) {
+    var B = BOOKS.bihar;
+    load('bihar/index.json').then(function (idx) {
+      var vols = biharVols(idx), v = vols[+n - 1];
+      if (!v) return biharHome();
+      clear();
+      lib.appendChild(topbar('#/bihar', B.t, v.name));
+      var holder = el('div');
+      var f = listView(idx.filter(function (x) { return x.g.split(' › ')[0] === v.name; }).map(function (x) {
+        return { href: '#/bihar/' + x.id, title: x.t, sub: x.g.split(' › ').slice(1).join(' › ') };
+      }), holder);
+      lib.appendChild(searchBox('ابحث في عناوين هذا المجلد…', f)); lib.appendChild(holder);
+    }).catch(fail);
+  }
   function bookHome(key) {
     var B = BOOKS[key];
     load(B.dir + '/index.json').then(function (idx) {
@@ -1108,12 +1154,13 @@
   }
   function bookRead(key, id) {
     var B = BOOKS[key];
-    Promise.all([load(B.dir + '/index.json'), load(B.dir === 'diya' ? diyaFile(id) : B.dir === 'tib' ? tibFile(id) : B.dir + '/' + id + '.json')]).then(function (r) {
+    Promise.all([load(B.dir + '/index.json'), load(B.dir === 'diya' ? diyaFile(id) : B.dir === 'bihar' ? biharFile(id) : B.dir === 'tib' ? tibFile(id) : B.dir + '/' + id + '.json')]).then(function (r) {
       var idx = r[0], d = r[1], i = idx.findIndex(function (x) { return String(x.id) === id; });
       if (i < 0) return fail();
       var title = B.t + ' — ' + d.t; clear();
-      lib.appendChild(topbar('#/' + key, B.t, ''));
+      lib.appendChild(topbar(key === 'bihar' ? '#/bihar/v/' + (biharVols(idx).map(function (v) { return v.name; }).indexOf(idx[i].g.split(' › ')[0]) + 1) : '#/' + key, B.t, ''));
       lib.appendChild(el('h2', 'rtitle', d.t));
+      if (key === 'bihar') lib.appendChild(el('p', 'rs', idx[i].g));
       lib.appendChild(favBtn(title));
       lib.appendChild(fontTools());
       var body = el('article', key === 'tib' ? 'reader pre' : 'reader');
@@ -1443,6 +1490,7 @@
     else if (s === 'hilal') hilalView();
     else if (s === 'scorpio') scorpioView();
     else if (s === 'tib' && h[1] === 'foods') foodsView();
+    else if (s === 'bihar') h[1] === 'v' ? biharVol(h[2]) : h[1] ? bookRead('bihar', h[1]) : biharHome();
     else if (s === 'diya' || s === 'tib') h[1] ? bookRead(s, h[1]) : bookHome(s);
     else { location.hash = '#/'; }
   }
